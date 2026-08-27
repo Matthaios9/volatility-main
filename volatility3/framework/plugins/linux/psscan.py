@@ -1,6 +1,3 @@
-# This file is Copyright 2023 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import logging
 from typing import Iterable, List
 import struct
@@ -88,7 +85,6 @@ class PsScan(interfaces.plugins.PluginInterface):
         """
         vmlinux = context.modules[vmlinux_module_name]
 
-        # check if this image is 32bit or 64bit
         is_32bit = not symbols.symbol_table_is_64bit(
             context=context, symbol_table_name=vmlinux.symbol_table_name
         )
@@ -96,28 +92,22 @@ class PsScan(interfaces.plugins.PluginInterface):
             pack_format = "I"
         else:
             pack_format = "Q"
-        # get task_struct to find the offset to the sched_class pointer
         sched_class_offset = vmlinux.get_type("task_struct").members["sched_class"][0]
         kernel_layer = context.layers[kernel_layer_name]
 
         needles = []
         for symbol in vmlinux.symbols:
-            # find all sched_class names by searching by if they include '_sched_class', e.g. 'fair_sched_class'
             if "_sched_class" in symbol:
-                # use canonicalize to set the appropriate sign extension for the addr
                 addr = kernel_layer.canonicalize(
                     vmlinux.get_symbol(symbol).address + vmlinux.offset
                 )
                 packed_addr = struct.pack(pack_format, addr)
 
-                # debug message to show needles being searched for and symbol names
                 vollog.debug(
                     f"Found a sched_class named {symbol} at offset {hex(addr)}. Will scan for these bytes: {packed_addr.hex()}"
                 )
 
-                # append to needles list the packed hex for searching
                 needles.append(packed_addr)
-        # find the memory layer to scan
         if len(kernel_layer.dependencies) > 1:
             vollog.warning(
                 f"Kernel layer depends on multiple layers however only {kernel_layer.dependencies[0]} will be scanned by this plugin."
@@ -132,11 +122,9 @@ class PsScan(interfaces.plugins.PluginInterface):
         memory_layer_name = kernel_layer.dependencies[0]
         memory_layer = context.layers[memory_layer_name]
 
-        # scan the memory_layer for these needles
         for address, _ in memory_layer.scan(
             context, scanners.MultiStringScanner(needles)
         ):
-            # create task in the memory_layer
             ptask = context.object(
                 vmlinux.symbol_table_name + constants.BANG + "task_struct",
                 offset=address - sched_class_offset,
@@ -144,16 +132,13 @@ class PsScan(interfaces.plugins.PluginInterface):
                 native_layer_name=kernel_layer_name,
             )
 
-            # sanity check exit_state
             try:
-                # attempt tp parse the exist_state using the enum
                 DescExitStateEnum(ptask.exit_state)
             except ValueError:
                 vollog.debug(
                     f"Skipping task_struct at {hex(ptask.vol.offset)} as exit_state {ptask.exit_state} is likely not valid"
                 )
                 continue
-            # sanity check pid
             if not (0 < ptask.pid < 65535):
                 vollog.debug(
                     f"Skipping task_struct at {hex(ptask.vol.offset)} as pid {ptask.pid} is likely not valid"

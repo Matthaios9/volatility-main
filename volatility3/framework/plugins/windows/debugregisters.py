@@ -1,9 +1,4 @@
-# This file is Copyright 2024 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
 
-# Full details on the techniques used in these plugins to detect EDR-evading malware
-# can be found in our 20 page whitepaper submitted to DEFCON along with the presentation
-# https://www.volexity.com/wp-content/uploads/2024/08/Defcon24_EDR_Evasion_Detection_White-Paper_Andrew-Case.pdf
 
 import logging
 
@@ -22,7 +17,6 @@ vollog = logging.getLogger(__name__)
 
 
 class DebugRegisters(interfaces.plugins.PluginInterface):
-    # version 2.6.0 adds support for scanning for 'Ethread' structures by pool tags
     _required_framework_version = (2, 6, 0)
     _version = (1, 0, 1)
 
@@ -62,8 +56,6 @@ class DebugRegisters(interfaces.plugins.PluginInterface):
         except exceptions.InvalidAddressException:
             return None
 
-        # 0 = debug registers not active
-        # 4 = terminated
         if dr7 == 0 or state == 4:
             return None
 
@@ -77,7 +69,6 @@ class DebugRegisters(interfaces.plugins.PluginInterface):
         dr2 = ethread.Tcb.TrapFrame.Dr2
         dr3 = ethread.Tcb.TrapFrame.Dr3
 
-        # bail if all are 0
         if not (dr0 or dr1 or dr2 or dr3):
             return None
 
@@ -135,7 +126,6 @@ class DebugRegisters(interfaces.plugins.PluginInterface):
                 if not vads:
                     continue
 
-                # this lookup takes a while, so only perform if we need to
                 if not proc_modules:
                     proc_modules = pe_symbols.PESymbols.get_process_modules(
                         self.context, self.config["kernel"], None
@@ -152,7 +142,6 @@ class DebugRegisters(interfaces.plugins.PluginInterface):
                 file2, sym2 = path_and_symbol(vads, dr2)
                 file3, sym3 = path_and_symbol(vads, dr3)
 
-                # if none map to an actual file VAD then bail
                 if not (file0 or file1 or file2 or file3):
                     continue
 

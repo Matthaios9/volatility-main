@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import csv
 import datetime
 import itertools
@@ -50,7 +47,6 @@ def hex_bytes_as_text(value: bytes, width: int = 16) -> str:
                 output += "\n"
             printables = ""
 
-    # Handle leftovers when the length is not a multiple of width
     if printables:
         padding = width - len(printables)
         output += "   " * padding
@@ -162,7 +158,6 @@ class LayerDataRenderer(CLITypeRenderer):
             data: Union[renderers.LayerData, interfaces.renderers.BaseAbsentValue],
         ) -> str:
             if isinstance(data, interfaces.renderers.BaseAbsentValue):
-                # FIXME: Do something cleverer here
                 return ""
 
             specific_data, error_bytes = self.render_bytes(data)
@@ -183,7 +178,6 @@ class LayerDataRenderer(CLITypeRenderer):
                         output += "\n"
                     printables = ""
 
-            # Handle leftovers when the length is not a multiple of width
             if printables:
                 padding = self.width - len(printables)
                 output += "   " * padding
@@ -200,7 +194,6 @@ class LayerDataRenderer(CLITypeRenderer):
         context_byte_len = self.context_byte_len if not data.no_surrounding else 0
 
         layer = data.context.layers[data.layer_name]
-        # Map of the holes
         error_bytes = set()
         start_offset = data.offset - context_byte_len
         end_offset = data.offset + data.length + context_byte_len
@@ -209,7 +202,6 @@ class LayerDataRenderer(CLITypeRenderer):
             mapping = iter(layer.mapping(start_offset, end_offset, True))
             current_map = next(mapping)
             for i in range(start_offset, end_offset):
-                # Run through the bytes, check if they're present
                 offset, sublength, _, _, _ = current_map
                 if i < offset:
                     error_bytes.add(i - start_offset)
@@ -222,7 +214,6 @@ class LayerDataRenderer(CLITypeRenderer):
                 if i > offset + sublength:
                     error_bytes.add(i - start_offset)
 
-        # Padded data
         specific_data = data.context.layers[data.layer_name].read(
             start_offset,
             end_offset - start_offset,
@@ -292,14 +283,11 @@ class QuickTextRenderer(CLIRenderer):
         Args:
             grid: The TreeGrid object to render
         """
-        # TODO: Docstrings
-        # TODO: Improve text output
         outfd = sys.stdout
 
         line = []
         ignore_columns = self.ignored_columns(grid)
         for column in grid.columns:
-            # Ignore the type because namedtuples don't realize they have accessible attributes
             if column not in ignore_columns:
                 line.append(f"{column.name}")
         outfd.write("\n{}\n".format("\t".join(line)))
@@ -317,7 +305,6 @@ class QuickTextRenderer(CLIRenderer):
                 return accumulator
 
             accumulator.write("\n")
-            # Nodes always have a path value, giving them a path_depth of at least 1, we use max just in case
             accumulator.write(
                 "*" * max(0, node.path_depth - 1)
                 + ("" if (node.path_depth <= 1) else " ")
@@ -365,7 +352,6 @@ class CSVRenderer(CLIRenderer):
 
         header_list = ["TreeDepth"]
         for column in grid.columns:
-            # Ignore the type because namedtuples don't realize they have accessible attributes
             if column not in ignore_columns:
                 header_list.append(f"{column.name}")
 
@@ -375,7 +361,6 @@ class CSVRenderer(CLIRenderer):
         writer.writeheader()
 
         def visitor(node: interfaces.renderers.TreeNode, accumulator):
-            # Nodes always have a path value, giving them a path_depth of at least 1, we use max just in case
             row = {"TreeDepth": str(max(0, node.path_depth - 1))}
             line = []
             for column_index, column in enumerate(grid.columns):
@@ -416,8 +401,6 @@ class PrettyTextRenderer(CLIRenderer):
         Args:
             grid: The TreeGrid object to render
         """
-        # TODO: Docstrings
-        # TODO: Improve text output
         outfd = sys.stdout
 
         sys.stderr.write("Formatting...\n")
@@ -437,7 +420,6 @@ class PrettyTextRenderer(CLIRenderer):
             node: interfaces.renderers.TreeNode,
             accumulator: List[Tuple[int, Dict[interfaces.renderers.Column, bytes]]],
         ) -> List[Tuple[int, Dict[interfaces.renderers.Column, bytes]]]:
-            # Nodes always have a path value, giving them a path_depth of at least 1, we use max just in case
             max_column_widths[tree_indent_column] = max(
                 max_column_widths.get(tree_indent_column, 0), node.path_depth
             )
@@ -473,7 +455,6 @@ class PrettyTextRenderer(CLIRenderer):
         else:
             grid.visit(node=None, function=visitor, initial_accumulator=final_output)
 
-        # Always align the tree to the left
         format_string_list = [
             "{0:<" + str(max_column_widths.get(tree_indent_column, 0)) + "s}"
         ]
@@ -580,7 +561,6 @@ class JsonRenderer(CLIRenderer):
             node: interfaces.renderers.TreeNode,
             accumulator: Tuple[Dict[str, Dict[str, Any]], List[Dict[str, Any]]],
         ) -> Tuple[Dict[str, Dict[str, Any]], List[Dict[str, Any]]]:
-            # Nodes always have a path value, giving them a path_depth of at least 1, we use max just in case
             acc_map, final_tree = accumulator
             node_dict: Dict[str, Any] = {"__children": []}
             line = []
@@ -599,7 +579,6 @@ class JsonRenderer(CLIRenderer):
             if self.filter and self.filter.filter(line):
                 return accumulator
 
-            # Only add if the parent hasn't been filtered out
             if node.parent and node.parent.path in acc_map:
                 acc_map[node.parent.path]["__children"].append(node_dict)
             else:
@@ -705,10 +684,6 @@ class MermaidRenderer(CLIRenderer):
         else:
             grid.visit(node=None, function=visitor, initial_accumulator=rows)
 
-        # Stable, unique per-node IDs. We never reuse a column value (e.g.
-        # PID) because (a) PID is not guaranteed unique across a TreeGrid,
-        # (b) it is plugin-specific, and (c) Mermaid IDs must avoid
-        # characters like parentheses that may appear in column data.
         node_ids = itertools.count(1)
 
         parent_stack: List[str] = []
@@ -720,22 +695,17 @@ class MermaidRenderer(CLIRenderer):
             node_id = f"n{next(node_ids)}"
             if prev_id is not None:
                 if depth > prev_depth:
-                    # Descended one or more levels. Push prev_id once per
-                    # level so subsequent pops align even when the tree
-                    # skips levels (e.g. depth 1 -> depth 3).
                     for _ in range(depth - prev_depth):
                         parent_stack.append(prev_id)
                 elif depth < prev_depth:
                     for _ in range(prev_depth - depth):
                         if parent_stack:
                             parent_stack.pop()
-                # depth == prev_depth: sibling, keep the same parent
 
             if parent_stack:
                 parent = parent_stack[-1]
                 lines.append(f'\t{parent} --> {node_id}["{label}"]')
             else:
-                # Root-level node: declare it on its own.
                 lines.append(f'\t{node_id}["{label}"]')
 
             prev_id = node_id

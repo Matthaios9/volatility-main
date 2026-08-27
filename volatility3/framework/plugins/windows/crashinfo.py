@@ -1,6 +1,3 @@
-# This file is Copyright 2021 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 import datetime
@@ -37,7 +34,6 @@ class Crashinfo(interfaces.plugins.PluginInterface):
         elif header.DumpType == 0x5:
             dump_type = "Bitmap Dump (0x5)"
         else:
-            # this should never happen since the crash layer only accepts 0x1 and 0x5
             dump_type = f"Unknown/Unsupported ({header.DumpType:#x})"
 
         if header.DumpType == 0x5:

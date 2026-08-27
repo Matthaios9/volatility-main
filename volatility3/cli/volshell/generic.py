@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import binascii
 import code
 import io
@@ -32,7 +29,7 @@ try:
 except ImportError:
     has_ipython = False
 
-MAX_DEREFERENCE_COUNT = 4  # the max number of times display_type should follow pointers
+MAX_DEREFERENCE_COUNT = 4
 
 
 class Volshell(interfaces.plugins.PluginInterface):
@@ -96,7 +93,6 @@ class Volshell(interfaces.plugins.PluginInterface):
         if additional_locals is None:
             additional_locals = {}
 
-        # Try to enable tab completion
         if not has_ipython:
             try:
                 import readline
@@ -113,7 +109,6 @@ class Volshell(interfaces.plugins.PluginInterface):
                     "Readline or rlcompleter module could not be imported. Tab completion will not be available."
                 )
 
-        # TODO: provide help, consider generic functions (pslist?) and/or providing windows/linux functions
 
         mode = self.__module__.split(".")[-1]
         mode = mode[0].upper() + mode[1:]
@@ -130,7 +125,6 @@ class Volshell(interfaces.plugins.PluginInterface):
         )
 
         sys.ps1 = f"({self.current_layer}) >>> "
-        # Dict self._construct_locals_dict() will have priority on keys
         combined_locals = additional_locals.copy()
         combined_locals.update(self._construct_locals_dict())
         if has_ipython:
@@ -149,8 +143,6 @@ class Volshell(interfaces.plugins.PluginInterface):
             )
         else:
             self.__console = code.InteractiveConsole(locals=combined_locals)
-        # Since we have to do work to add the option only once for all different modes of volshell, we can't
-        # rely on the default having been set
         if self.config.get("script", None) is not None:
             self.run_script(location=self.config["script"])
 
@@ -415,11 +407,10 @@ class Volshell(interfaces.plugins.PluginInterface):
         try:
             if member_type.vol.object_class == objects.Pointer:
                 sub_member_type = member_type.vol.subtype
-                # follow at most MAX_DEREFERENCE_COUNT pointers. A guard against, hopefully unlikely, infinite loops
                 if depth < MAX_DEREFERENCE_COUNT:
                     return self._get_type_name_with_pointer(sub_member_type, depth + 1)
         except AttributeError:
-            pass  # not all objects get a `object_class`, and those that don't are not pointers.
+            pass
         finally:
             member_type_name = pointer_marker + member_type.vol.type_name
         return member_type_name
@@ -443,13 +434,10 @@ class Volshell(interfaces.plugins.PluginInterface):
             return None
 
         if not isinstance(object, str):
-            # Mypy requires us to order things this way
             volobject = object
         elif offset is None:
-            # Str and no offset
             volobject = self.context.symbol_space.get_type(object)
         else:
-            # Str and offset
             volobject = self.context.object(
                 object, layer_name=self.current_layer, offset=offset
             )
@@ -459,42 +447,27 @@ class Volshell(interfaces.plugins.PluginInterface):
                 volobject.vol.type_name, layer_name=self.current_layer, offset=offset
             )
 
-        # add special case for pointer so that information about the struct the
-        # pointer is pointing to is shown rather than simply the fact this is a
-        # pointer object. The "dereference_count < MAX_DEREFERENCE_COUNT" is to
-        # guard against loops
         dereference_count = 0
         while (
             isinstance(volobject, objects.Pointer)
             and dereference_count < MAX_DEREFERENCE_COUNT
         ):
-            # before defreerencing the pointer, show it's information
             print(f"{'    ' * dereference_count}{self._display_simple_type(volobject)}")
 
-            # check that we can follow the pointer before dereferencing and do not
-            # attempt to follow null pointers.
             if volobject.is_readable() and volobject != 0:
-                # now deference the pointer and store this as the new volobject
                 volobject = volobject.dereference()
                 dereference_count = dereference_count + 1
             else:
-                # if we aren't able to follow the pointers anymore then there will
-                # be no more information to display as we've already printed the
-                # details of this pointer including the fact that we're not able to
-                # follow it anywhere
                 return
 
         if hasattr(volobject.vol, "members"):
-            # display the header for this object, if the original object was just a type string, display the type information
             struct_header = f"{'    ' * dereference_count}{volobject.vol.type_name} ({volobject.vol.size} bytes)"
             if isinstance(object, str) and offset is None:
                 suffix = ":"
             else:
-                # this is an actual object or an offset was given so the offset should be displayed
                 suffix = f" @ {hex(volobject.vol.offset)}:"
             print(struct_header + suffix)
 
-            # it is a more complex type, so all members also need information displayed
             longest_member = longest_offset = longest_typename = 0
             for member in volobject.vol.members:
                 relative_offset, member_type = volobject.vol.members[member]
@@ -502,12 +475,10 @@ class Volshell(interfaces.plugins.PluginInterface):
                 longest_offset = max(len(hex(relative_offset)), longest_offset)
                 member_type_name = self._get_type_name_with_pointer(
                     member_type
-                )  # special case for pointers to show what they point to
+                )
 
-                # find the longest typename
                 longest_typename = max(len(member_type_name), longest_typename)
 
-                # if the typename is very long then limit it to MAX_TYPENAME_DISPLAY_LENGTH
                 longest_typename = min(longest_typename, MAX_TYPENAME_DISPLAY_LENGTH)
 
             for member in sorted(
@@ -519,14 +490,13 @@ class Volshell(interfaces.plugins.PluginInterface):
 
                 member_type_name = self._get_type_name_with_pointer(
                     member_type
-                )  # special case for pointers to show what they point to
+                )
                 len_typename = len(member_type_name)
                 if len(member_type_name) > MAX_TYPENAME_DISPLAY_LENGTH:
                     len_typename = MAX_TYPENAME_DISPLAY_LENGTH
                     member_type_name = f"{member_type_name[: len_typename - 3]}..."
 
                 if isinstance(volobject, interfaces.objects.ObjectInterface):
-                    # We're an instance, so also display the data
                     try:
                         value = self._display_value(volobject.member(member))
                     except exceptions.InvalidAddressException:
@@ -545,7 +515,6 @@ class Volshell(interfaces.plugins.PluginInterface):
                         value,
                     )
                 else:
-                    # not provided with an actual object, nor an offset so just display the types
                     print(
                         "    " * dereference_count,
                         " " * (longest_offset - len_offset),
@@ -557,13 +526,10 @@ class Volshell(interfaces.plugins.PluginInterface):
                         member_type_name,
                     )
 
-        else:  # simple type with no members, only one line to print
-            # if the original object was just a type string, display the type information
+        else:
             if isinstance(object, str) and offset is None:
                 print(self._display_simple_type(volobject, include_value=False))
 
-            # if the original object was an actual volobject or was a type string
-            # with an offset. Then append the actual data to the display.
             else:
                 print("    " * dereference_count, self._display_simple_type(volobject))
 
@@ -574,19 +540,12 @@ class Volshell(interfaces.plugins.PluginInterface):
         ],
         include_value: bool = True,
     ) -> str:
-        # build the display_type_string based on the available information
 
         if hasattr(volobject.vol, "size"):
-            # the most common type to display, this shows their full size, e.g.:
-            # (layer_name) >>> dt('task_struct')
-            # symbol_table_name1!task_struct (1784 bytes)
             display_type_string = (
                 f"{volobject.vol.type_name} ({volobject.vol.size} bytes)"
             )
         elif hasattr(volobject.vol, "data_format"):
-            # this is useful for very simple types like ints, e.g.:
-            # (layer_name) >>> dt('int')
-            # symbol_table_name1!int (4 bytes, little endian, signed)
             data_format = volobject.vol.data_format
             display_type_string = "{} ({} bytes, {} endian, {})".format(
                 volobject.vol.type_name,
@@ -595,17 +554,12 @@ class Volshell(interfaces.plugins.PluginInterface):
                 "signed" if data_format.signed else "unsigned",
             )
         elif hasattr(volobject.vol, "type_name"):
-            # types like void have almost no values to display other than their name, e.g.:
-            # (layer_name) >>> dt('void')
-            # symbol_table_name1!void
             display_type_string = volobject.vol.type_name
         else:
-            # it should not be possible to have a volobject without at least a type_name
             raise AttributeError("Unable to find any details for object")
 
-        if include_value:  # if include_value is true also add the value to the display
+        if include_value:
             if isinstance(volobject, objects.Pointer):
-                # for pointers include the location of the pointer and where it points to
                 return f"{display_type_string} @ {hex(volobject.vol.offset)} -> {self._display_value(volobject)}"
             else:
                 return f"{display_type_string}: {self._display_value(volobject)}"
@@ -615,18 +569,14 @@ class Volshell(interfaces.plugins.PluginInterface):
 
     def _display_value(self, value: Any) -> str:
         try:
-            # if value is a BaseAbsentValue they display N/A
             if isinstance(value, interfaces.renderers.BaseAbsentValue):
                 return "N/A"
             else:
-                # volobject branch
                 if isinstance(
                     value,
                     (interfaces.objects.ObjectInterface, interfaces.objects.Template),
                 ):
                     if isinstance(value, objects.Pointer):
-                        # show pointers in hex to match output for struct addrs
-                        # highlight null or unreadable pointers
                         try:
                             if value == 0:
                                 suffix = " (null pointer)"
@@ -649,14 +599,12 @@ class Volshell(interfaces.plugins.PluginInterface):
                         else:
                             return f"offset: 0x{value.vol.offset:x} (unreadable)"
                 else:
-                    # non volobject
                     if value is None:
                         return "N/A"
                     else:
                         return repr(value)
 
         except exceptions.InvalidAddressException:
-            # if value causes an InvalidAddressException like BaseAbsentValue then display N/A
             return "N/A"
 
     def generate_treegrid(
@@ -665,11 +613,9 @@ class Volshell(interfaces.plugins.PluginInterface):
         """Generates a TreeGrid based on a specific plugin passing in kwarg configuration values"""
         path_join = interfaces.configuration.path_join
 
-        # Generate a temporary configuration path
         plugin_config_suffix = self.random_string()
         plugin_path = path_join(self.config_path, plugin_config_suffix)
 
-        # Populate the configuration
         for name, value in kwargs.items():
             self.config[path_join(plugin_config_suffix, plugin.__name__, name)] = value
 
@@ -780,7 +726,7 @@ class Volshell(interfaces.plugins.PluginInterface):
                 del kwargs[argname]
 
         for keyword, val in kwargs.items():
-            BasicType_or_list_of_BasicType = False  # excludes list of lists
+            BasicType_or_list_of_BasicType = False
             if isinstance(val, interfaces.configuration.BasicTypes):
                 BasicType_or_list_of_BasicType = True
             if all(isinstance(x, interfaces.configuration.BasicTypes) for x in val):
@@ -822,9 +768,7 @@ class Volshell(interfaces.plugins.PluginInterface):
                 layer = self.context.layers[mapped_layer_name]
                 address = mapped_offset
 
-        # Check if the read value is already overloaded
         if not hasattr(layer.read, "breakpoints"):
-            # Layer read is not yet wrapped
             def wrapped_read(offset: int, length: int, pad: bool = False) -> bytes:
                 original_read = getattr(wrapped_read, "original_read")
                 for breakpoint in getattr(wrapped_read, "breakpoints"):
@@ -842,7 +786,6 @@ class Volshell(interfaces.plugins.PluginInterface):
             setattr(wrapped_read, "original_read", layer.read)
             setattr(layer, "read", wrapped_read)
 
-        # Add the new breakpoint
         print(f"Setting breakpoint {address:#x} on {layer.name}")
         breakpoints = getattr(layer.read, "breakpoints")
         breakpoints.add(address)

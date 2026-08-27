@@ -1,6 +1,3 @@
-# This file is Copyright 2024 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 from volatility3.framework import interfaces, renderers, exceptions
@@ -47,20 +44,14 @@ class Dmesg(interfaces.plugins.PluginInterface):
             )
 
         msgbufp = kernel.object_from_symbol(symbol_name="msgbufp")
-        msg_size = msgbufp.msg_size  # max buffer size
-        msg_bufx = msgbufp.msg_bufx  # write index of the msg_bufc circular buffer
+        msg_size = msgbufp.msg_size
+        msg_bufx = msgbufp.msg_bufx
         msg_bufc = msgbufp.msg_bufc
-        # msg_bufc is circular, meaning that if its size exceeds msg_size,
-        # msg_bufx will point to the beginning of the buffer and start overwriting.
         msg_bufc_data: str = utility.pointer_to_string(msg_bufc, msg_size)
-        # Avoid OOB reads
         msg_bufx = msg_bufx if msg_bufx <= msg_size else 0
-        # We directly take into account the case where the write buffer did a loop,
-        # as older messages will start at msg_bufx offset (not overwritten yet).
         dmesg = msg_bufc_data[msg_bufx:]
         dmesg += msg_bufc_data[:msg_bufx]
 
-        # Yield each line
         for dmesg_line in dmesg.splitlines():
             yield (dmesg_line,)
 

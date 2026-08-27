@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 """This module attempts to automatically stack layers.
 
 This automagic module fulfills :class:`~volatility3.framework.interfaces.configuration.TranslationLayerRequirement` that are not already fulfilled, by attempting to
@@ -36,7 +33,6 @@ class LayerStacker(interfaces.automagic.AutomagicInterface):
     so that any stacked layers are actually constructed and added to the context.
     """
 
-    # Most important automagic, must happen first!
     priority = 10
 
     def __init__(self, *args, **kwargs) -> None:
@@ -54,11 +50,9 @@ class LayerStacker(interfaces.automagic.AutomagicInterface):
 
         framework.import_files(sys.modules["volatility3.framework.layers"])
 
-        # Quick exit if we're not needed
         if not requirement.unsatisfied(context, config_path):
             return None
 
-        # Bow out quickly if the UI hasn't provided a single_location
         unsatisfied = self.unsatisfied(self.context, self.config_path)
         if unsatisfied:
             vollog.info(
@@ -70,7 +64,6 @@ class LayerStacker(interfaces.automagic.AutomagicInterface):
                 "Unable to run LayerStacker, single_location parameter not provided"
             )
 
-        # Search for suitable requirements
         self.stack(context, config_path, requirement, progress_callback)
 
         if progress_callback is not None:
@@ -93,7 +86,6 @@ class LayerStacker(interfaces.automagic.AutomagicInterface):
             requirement: Requirement that should have layers stacked on it
             progress_callback: Function to provide callback progress
         """
-        # If we're cached, find Now we need to find where to apply the stack configuration
         if self._cached:
             top_layer_name, subconfig = self._cached
             result = self.find_suitable_requirements(
@@ -109,13 +101,11 @@ class LayerStacker(interfaces.automagic.AutomagicInterface):
         new_context = context.clone()
         location = self.config.get("single_location", None)
 
-        # Setup the local copy of the resource
         current_layer_name = context.layers.free_layer_name("FileLayer")
         current_config_path = interfaces.configuration.path_join(
             config_path, "stack", current_layer_name
         )
 
-        # This must be specific to get us started, setup the config and run
         new_context.config[
             interfaces.configuration.path_join(current_config_path, "location")
         ] = location
@@ -132,18 +122,15 @@ class LayerStacker(interfaces.automagic.AutomagicInterface):
         )
 
         if stacked_layers is not None:
-            # Applies the stacked_layers to each requirement in the requirements list
             result = self.find_suitable_requirements(
                 new_context, config_path, requirement, stacked_layers
             )
             if result:
                 path, layer = result
-                # splice in the new configuration into the original context
                 context.config.merge(
                     path, new_context.layers[layer].build_configuration()
                 )
 
-                # Call the construction magic now we may have new things to construct
                 constructor = construct_layers.ConstructionMagic(
                     context,
                     interfaces.configuration.path_join(
@@ -152,7 +139,6 @@ class LayerStacker(interfaces.automagic.AutomagicInterface):
                 )
                 constructor(context, config_path, requirement)
 
-                # Stash the changed config items
                 self._cached = (
                     context.config.get(path, None),
                     context.config.branch(path),
@@ -191,7 +177,6 @@ class LayerStacker(interfaces.automagic.AutomagicInterface):
         Returns:
             A list of layer names that exist in the provided context, stacked in order (highest to lowest)
         """
-        # Repeatedly apply "determine what this is" code and build as much up as possible
         stacked = True
         stacked_layers = [initial_layer]
         if stack_set is None:
@@ -225,7 +210,6 @@ class LayerStacker(interfaces.automagic.AutomagicInterface):
                         )
                         break
                 except Exception as excp:
-                    # Stacking exceptions are likely only of interest to developers, so the lowest level of logging
                     fulltrace = traceback.TracebackException.from_exception(
                         excp
                     ).format(chain=True)
@@ -286,7 +270,6 @@ class LayerStacker(interfaces.automagic.AutomagicInterface):
                     context.config[child_config_path] = layer_name
                     if not requirement.unsatisfied(context, config_path):
                         return child_config_path, layer_name
-                # Clean-up to restore the config
                 if original_setting:
                     context.config[child_config_path] = original_setting
                 else:
@@ -303,7 +286,6 @@ class LayerStacker(interfaces.automagic.AutomagicInterface):
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
-        # This is not optional for the stacker to run, so optional must be marked as False
         return [
             requirements.URIRequirement(
                 name="single_location",
@@ -320,7 +302,6 @@ def choose_os_stackers(plugin: Type[interfaces.plugins.PluginInterface]) -> List
     """Identifies the stackers that should be run, based on the plugin (and thus os) provided"""
     plugin_first_level = plugin.__module__.split(".")[2]
 
-    # Ensure all stackers are loaded
     framework.import_files(sys.modules["volatility3.framework.layers"])
 
     result = []

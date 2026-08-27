@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 import os
@@ -43,7 +40,6 @@ class SvcScan(interfaces.plugins.PluginInterface):
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
-        # Since we're calling the plugin, make sure we have the plugin's requirements
         return [
             requirements.ModuleRequirement(
                 name="kernel",
@@ -83,7 +79,6 @@ class SvcScan(interfaces.plugins.PluginInterface):
             binary_info.dll,
         )
 
-    # These checks must be completed from newest -> oldest OS version.
     _win_version_file_map: List[Tuple[versions.OsDistinguisher, bool, str]] = [
         (versions.is_win10_25398_or_later, True, "services-win10-25398-x64"),
         (versions.is_win10_19041_or_later, True, "services-win10-19041-x64"),
@@ -158,7 +153,6 @@ class SvcScan(interfaces.plugins.PluginInterface):
             kernel_module_name=kernel_module_name,
             filter_string="machine\\system",
         ):
-            # Get ControlSet\Services.
             try:
                 return cast(
                     objects.StructType, hive.get_key(r"CurrentControlSet\Services")
@@ -265,9 +259,6 @@ class SvcScan(interfaces.plugins.PluginInterface):
         if not service_header.is_valid():
             return
 
-        # since we walk the s-list backwards, if we've seen
-        # an object, then we've also seen all objects that
-        # exist before it, thus we can break at that time.
         for service_record in service_header.ServiceRecord.traverse():
             service_info = service_binary_dll_map.get(
                 service_record.get_name(),
@@ -320,7 +311,6 @@ class SvcScan(interfaces.plugins.PluginInterface):
 
             process_layer = context.layers[proc_layer_name]
 
-            # get process sections for scanning
             sections = []
             for vad in task.get_vad_root().traverse():
                 base = vad.get_start()

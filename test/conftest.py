@@ -1,4 +1,3 @@
-# This file is used to augment the test configuration
 
 import os
 import pytest
@@ -41,7 +40,6 @@ def pytest_generate_tests(metafunc):
             os.path.join(image_dir, dir_name) for dir_name in os.listdir(image_dir)
         ]
 
-    # tests with "image" parameter are run against image
     if "image" in metafunc.fixturenames:
         filtered_images = []
         ids = []
@@ -71,7 +69,6 @@ def pytest_generate_tests(metafunc):
         )
 
 
-# Fixtures
 @pytest.fixture
 def volatility(request):
     return request.config.getoption("--volatility")

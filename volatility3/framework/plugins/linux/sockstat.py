@@ -1,6 +1,3 @@
-# This file is Copyright 2021 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 from typing import Callable, Tuple, List, Dict
@@ -110,7 +107,6 @@ class SockHandlers(interfaces.configuration.VersionableInterface):
 
                 return unix_sock, sock_stat, socket_filter
             except exceptions.SymbolError as e:
-                # Cannot finds the *_sock type in the symbols
                 vollog.log(
                     constants.LOGLEVEL_V,
                     "Error processing socket family '%s': %s",
@@ -120,9 +116,6 @@ class SockHandlers(interfaces.configuration.VersionableInterface):
         else:
             vollog.log(constants.LOGLEVEL_V, "Unsupported family '%s'", family)
 
-        # Even if the sock family is not supported, or the required types
-        # are not present in the symbols, we can still show some general
-        # information about the socket that may be helpful.
         src_addr = src_port = dst_addr = dst_port = None
         state = sock.get_state()
 
@@ -166,11 +159,10 @@ class SockHandlers(interfaces.configuration.VersionableInterface):
 
         bpfprog_type = bpfprog.get_type()
         if not bpfprog_type:
-            # kernel < 3.18.140, it's a cBPF filter
             return None
 
         if bpfprog_type == "BPF_PROG_TYPE_UNSPEC":
-            return None  # cBPF filter
+            return None
 
         if bpfprog_type != "BPF_PROG_TYPE_SOCKET_FILTER":
             socket_filter["bpf_filter_type"] = f"UNK({bpfprog_type})"
@@ -179,14 +171,12 @@ class SockHandlers(interfaces.configuration.VersionableInterface):
 
         socket_filter["bpf_filter_type"] = "eBPF"
         if not bpfprog.has_member("aux") or not bpfprog.aux:
-            return  # kernel < 3.18.140
+            return
         bpfprog_aux = bpfprog.aux
 
         if bpfprog_aux.has_member("id"):
-            # `id` member was added to `bpf_prog_aux` in kernels 4.13.16
             socket_filter["bpf_filter_id"] = str(bpfprog_aux.id)
         if bpfprog_aux.has_member("name"):
-            # `name` was added to `bpf_prog_aux` in kernels 4.15.18
             bpfprog_name = utility.array_to_string(bpfprog_aux.name)
             if bpfprog_name:
                 socket_filter["bpf_filter_name"] = bpfprog_name
@@ -260,7 +250,6 @@ class SockHandlers(interfaces.configuration.VersionableInterface):
             src_addr = f"groups:0x{groups_bitmap:08x}"
 
         try:
-            # Kernel >= 3.7.10
             src_port = netlink_sock.get_portid()
         except AttributeError:
             src_port = renderers.NotAvailableValue()
@@ -354,11 +343,9 @@ class SockHandlers(interfaces.configuration.VersionableInterface):
 
         bpfprog_aux = bpfprog.aux
         if bpfprog_aux.has_member("id"):
-            # `id` member was added to `bpf_prog_aux` in kernels 4.13
             bpfprog_id = bpfprog_aux.id
             dst_port = f"ebpf_prog_id:{bpfprog_id}"
         if bpfprog_aux.has_member("name"):
-            # `name` was added to `bpf_prog_aux` in kernels 4.15
             bpf_name = utility.array_to_string(bpfprog_aux.name)
             if bpf_name:
                 dst_addr = f"ebpf_prog_name:{bpf_name}"

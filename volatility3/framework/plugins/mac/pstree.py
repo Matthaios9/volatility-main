@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 from volatility3.framework import renderers
 from volatility3.framework.configuration import requirements
@@ -62,7 +59,6 @@ class PsTree(plugins.PluginInterface):
         for proc in list_tasks(self.context, self.config["kernel"]):
             self._processes[proc.p_pid] = proc
 
-        # Build the child/level maps
         for pid in self._processes:
             self._find_level(pid)
 

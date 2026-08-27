@@ -23,7 +23,6 @@ class TestWindowsPslist:
             image,
             volatility,
             python,
-            # Notice that this is needed to hit lru_cache when "specific" will run
             globalargs=("-r", "json"),
         )
         assert rc == 0
@@ -447,7 +446,6 @@ class TestWindowsAmcache:
         assert rc == 0
         json_out = json.loads(out)
         assert test_volatility.count_entries_flat(json_out) > 100
-        # Win10+ expected package names
         expected_rows = [
             {
                 "Path": "C:\\Windows\\SystemApps\\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy",
@@ -489,18 +487,6 @@ class TestWindowsBigPools:
             assert test_volatility.match_output_row(expected_row, json_out)
 
 
-# FIXME: Empty on WIN10 and XP samples
-# class TestWindowsCachedump:
-#     def test_windows_generic_cachedump(self, volatility, python, image):
-#         rc, out, _err = test_volatility.runvol_plugin(
-#             "windows.registry.cachedump.Cachedump",
-#             image,
-#             volatility,
-#             python,
-#             globalargs=("-r", "json"),
-#         )
-#         assert rc == 0
-#         json_out = json.loads(out)
 
 
 class TestWindowsCmdLine:

@@ -1,6 +1,3 @@
-# This file is Copyright 2024 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import math
 import logging
@@ -76,14 +73,11 @@ class InodeInternal:
         Returns:
             An InodeUser dataclass
         """
-        # Ensure all types are atomic immutable. Otherwise, astuple() will take a long
-        # time doing a deepcopy of the Volatility objects.
         superblock_addr = self.superblock.vol.offset
         device = f"{self.superblock.major}:{self.superblock.minor}"
         inode_num = int(self.inode.i_ino)
         inode_addr = self.inode.vol.offset
         inode_type = self.inode.get_inode_type() or renderers.UnparsableValue()
-        # Round up the number of pages to fit the inode's size
         inode_pages = int(math.ceil(self.inode.i_size / float(kernel_layer.page_size)))
         cached_pages = int(self.inode.i_mapping.nrpages)
         file_mode = self.inode.get_file_mode()
@@ -163,7 +157,6 @@ class Files(plugins.PluginInterface, timeliner.TimeLinerInterface):
             If it can resolve the symlink, it returns a string "symlink_path -> target_path"
             Otherwise, it returns the same symlink_path
         """
-        # i_link (fast symlinks) were introduced in 4.2
         if (
             inode
             and inode.is_link
@@ -200,7 +193,6 @@ class Files(plugins.PluginInterface, timeliner.TimeLinerInterface):
         for dentry in root_dentry.get_subdirs():
             dentry_addr = dentry.vol.offset
 
-            # corruption
             if dentry_addr == root_dentry.vol.offset:
                 continue
 
@@ -217,10 +209,8 @@ class Files(plugins.PluginInterface, timeliner.TimeLinerInterface):
             if not inode.is_valid():
                 continue
 
-            # This allows us to have consistent paths
             if dentry.d_name.name:
                 basename = dentry.d_name.name_as_str()
-                # Do NOT use os.path.join() below
                 file_path = parent_dir + "/" + basename
             else:
                 continue
@@ -258,18 +248,15 @@ class Files(plugins.PluginInterface, timeliner.TimeLinerInterface):
         for superblock, mountpoint in superblocks_iter:
             parent_dir = "" if mountpoint == "/" else mountpoint
 
-            # Superblock root dentry
             root_dentry_ptr = superblock.s_root
             if not root_dentry_ptr:
                 continue
 
             root_dentry = root_dentry_ptr.dereference()
 
-            # Dentry sanity check
             if not root_dentry.is_root():
                 continue
 
-            # More dentry/inode sanity checks
             root_inode_ptr = root_dentry.d_inode
             if not (root_inode_ptr and root_inode_ptr.is_readable()):
                 continue
@@ -279,14 +266,8 @@ class Files(plugins.PluginInterface, timeliner.TimeLinerInterface):
                 continue
 
             if not (root_inode.i_mapping and root_inode.i_mapping.is_readable()):
-                # Retrieving data from the page cache requires a valid address space
                 continue
 
-            # Inode already processed?
-            # Store a primitive int (instead of the pointer value) to track
-            # addresses we've already seen. Storing the full `objects.Pointer`
-            # uses too much memory, and we don't need all of the information
-            # that it contains.
             if root_inode_ptr in seen_inodes:
                 continue
 
@@ -302,14 +283,12 @@ class Files(plugins.PluginInterface, timeliner.TimeLinerInterface):
             )
             yield inode_in
 
-            # Children
             for file_path, file_dentry in cls._walk_dentry(
                 seen_dentries, root_dentry, parent_dir
             ):
                 if not file_dentry:
                     continue
 
-                # Dentry/inode sanity checks
                 file_inode_ptr = file_dentry.d_inode
                 if not (file_inode_ptr and file_inode_ptr.is_readable()):
                     continue
@@ -319,14 +298,8 @@ class Files(plugins.PluginInterface, timeliner.TimeLinerInterface):
                     continue
 
                 if not (file_inode.i_mapping and file_inode.i_mapping.is_readable()):
-                    # Retrieving data from the page cache requires a valid address space
                     continue
 
-                # Inode already processed?
-                # Store a primitive int (instead of the pointer value) to track
-                # addresses we've already seen. Storing the full `objects.Pointer`
-                # uses too much memory, and we don't need all of the information
-                # that it contains.
                 if file_inode_ptr in seen_inodes:
                     continue
                 seen_inodes.add(int(file_inode_ptr))
@@ -361,7 +334,7 @@ class Files(plugins.PluginInterface, timeliner.TimeLinerInterface):
                     inode_out = inode_in.to_user(vmlinux_layer)
 
                     yield (0, astuple(inode_out))
-                    break  # Only the first match
+                    break
             else:
                 inode_out = inode_in.to_user(vmlinux_layer)
 
@@ -515,11 +488,6 @@ class InodePages(plugins.PluginInterface):
             return None
 
         layer = context.layers[layer_name]
-        # By using truncate/seek, provided the filesystem supports it, and the
-        # stream is a File interface, a sparse file will be
-        # created, saving both disk space and I/O time.
-        # Additionally, using the page index will guarantee that each page is written at the
-        # appropriate file position.
         inode_size = inode.i_size
         try:
             stream_initialized = False
@@ -538,8 +506,6 @@ class InodePages(plugins.PluginInterface):
                 page_bytes = page_content[:page_bytes_len]
 
                 if not stream_initialized:
-                    # Lazy initialization to avoid truncating the stream until we are
-                    # certain there is something to write
                     stream.truncate(inode_size)
                     stream_initialized = True
 
@@ -607,7 +573,7 @@ class InodePages(plugins.PluginInterface):
             for inode_in in inodes_iter:
                 if inode_in.path == self.config["find"]:
                     inode = inode_in.inode
-                    break  # Only the first match
+                    break
             else:
                 vollog.error("Unable to find inode with path %s", self.config["find"])
                 return None
@@ -722,8 +688,6 @@ class RecoverFs(plugins.PluginInterface):
         handle_buffer_size = inode_content_buffer.getbuffer().nbytes
 
         tar_info = tarfile.TarInfo(path_prefix + reg_inode_in.path)
-        # The tarfile module only has read support for sparse files:
-        # https://docs.python.org/3.12/library/tarfile.html#tarfile.LNKTYPE:~:text=and%20longlink%20extensions%2C-,read%2Donly%20support,-for%20all%20variants
         tar_info.type = tarfile.REGTYPE
         tar_info.size = handle_buffer_size
         tar_info.mode = 0o444
@@ -770,11 +734,8 @@ class RecoverFs(plugins.PluginInterface):
             symlink_source_prefix: A custom path prefix to prepend the symlink source with
             mtime: The modification time to set the TarInfo object to
         """
-        # Patch symlinks pointing to absolute paths,
-        # to prevent referencing the host filesystem.
         if symlink_dest.startswith("/"):
             relative_dest = PurePath(symlink_dest).relative_to(PurePath("/"))
-            # Remove the leading "/" to prevent an extra undesired "../" in the output
             symlink_dest = (
                 PurePath(
                     *[".."] * len(PurePath(symlink_source.lstrip("/")).parent.parts)
@@ -798,7 +759,6 @@ class RecoverFs(plugins.PluginInterface):
             fileobj=tar_buffer,
             mode=f"w:{self.config['compression_format']}",
         )
-        # Set a unique timestamp for all extracted files
         mtime = time.time()
 
         inodes_iter = Files.get_inodes(
@@ -807,8 +767,6 @@ class RecoverFs(plugins.PluginInterface):
             follow_symlinks=False,
         )
 
-        # Prefix paths with the superblock UUID's to prevent overlaps.
-        # Switch to device major and device minor for older kernels (< 2.6.39-rc1).
         uuid_as_prefix = vmlinux.get_type("super_block").has_member("s_uuid")
         if not uuid_as_prefix:
             vollog.warning(
@@ -817,9 +775,6 @@ class RecoverFs(plugins.PluginInterface):
 
         visited_paths = seen_prefixes = set()
         for inode_in in inodes_iter:
-            # Code is slightly duplicated here with the if-block below.
-            # However this prevents unneeded tar manipulation if fifo
-            # or sock inodes come through for example.
             if not (
                 inode_in.inode.is_reg or inode_in.inode.is_dir or inode_in.inode.is_link
             ):
@@ -842,14 +797,12 @@ class RecoverFs(plugins.PluginInterface):
                 vollog.debug(f"Skipping non-tmpfs filesystem {sb_type}")
                 continue
 
-            # Construct the output path
             if uuid_as_prefix:
                 prefix = f"/{inode_in.superblock.uuid}"
             else:
                 prefix = f"/{inode_in.superblock.major}:{inode_in.superblock.minor}"
             prefixed_path = prefix + inode_in.path
 
-            # Sanity check for already processed paths
             if prefixed_path in visited_paths:
                 vollog.log(
                     constants.LOGLEVEL_VV,
@@ -863,9 +816,6 @@ class RecoverFs(plugins.PluginInterface):
             visited_paths.add(prefixed_path)
             extracted_file_size = renderers.NotApplicableValue()
 
-            # Inodes parent directory is yielded first, which
-            # ensures that a file parent path will exist beforehand.
-            # tarfile will take care of creating it anyway.
             if inode_in.inode.is_reg:
                 extracted_file_size = self._tar_add_reg_inode(
                     self.context,
@@ -887,7 +837,6 @@ class RecoverFs(plugins.PluginInterface):
                     "string", max_length=255, encoding="utf-8", errors="replace"
                 )
                 self._tar_add_lnk(tar, inode_in.path, symlink_dest, prefix, mtime)
-                # Set path to a user friendly representation before yielding
                 inode_in.path = InodeUser.format_symlink(inode_in.path, symlink_dest)
             else:
                 continue

@@ -1,8 +1,4 @@
-# This file is Copyright 2025 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
-# Public researches: https://i.blackhat.com/USA21/Wednesday-Handouts/us-21-Fixing-A-Memory-Forensics-Blind-Spot-Linux-Kernel-Tracing-wp.pdf
 
 import logging
 from typing import List, Generator
@@ -18,7 +14,6 @@ from volatility3.framework.constants import architectures
 vollog = logging.getLogger(__name__)
 
 
-# https://docs.python.org/3.13/library/enum.html#enum.IntFlag
 class FtraceOpsFlags(Enum):
     """Denote the state of an ftrace_ops struct.
     Based on https://elixir.bootlin.com/linux/v6.13-rc3/source/include/linux/ftrace.h#L255.
@@ -167,11 +162,9 @@ class CheckFtrace(interfaces.plugins.PluginInterface):
                 f"Could not determine ftrace_ops@{ftrace_ops.vol.offset:#x} callback {callback:#x} module origin.",
             )
 
-        # Iterate over ftrace_func_entry list
         for ftrace_func_entry in cls.extract_hash_table_filters(ftrace_ops):
             hook_address = ftrace_func_entry.ip.cast("pointer")
 
-            # Determine the symbols associated with a hook
             hooked_symbols = kernel.get_symbols_by_absolute_location(hook_address)
             hooked_symbols = ",".join(
                 [
@@ -206,8 +199,6 @@ class CheckFtrace(interfaces.plugins.PluginInterface):
         ftrace_list_end = kernel.object_from_symbol("ftrace_list_end")
 
         while current_frace_ops_ptr.is_readable():
-            # ftrace_list_end is not considered a valid struct
-            # see kernel function test_rec_ops_needs_regs
             if current_frace_ops_ptr != ftrace_list_end.vol.offset:
                 yield current_frace_ops_ptr.dereference()
                 current_frace_ops_ptr = current_frace_ops_ptr.next

@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 from typing import Dict, Optional, Tuple
@@ -35,7 +32,6 @@ class elf(objects.StructType):
 
         layer_name = self.vol.layer_name
         symbol_table_name = self.get_symbol_table_name()
-        # We read the MAGIC: (0x0 to 0x4) 0x7f 0x45 0x4c 0x46
         try:
             magic = self._context.object(
                 symbol_table_name + constants.BANG + "unsigned long",
@@ -51,11 +47,9 @@ class elf(objects.StructType):
             )
             return None
 
-        # Check validity
-        if magic != 0x464C457F:  # e.g. ELF
+        if magic != 0x464C457F:
             return None
 
-        # We need to read the EI_CLASS (0x4 offset)
         ei_class = self._context.object(
             symbol_table_name + constants.BANG + "unsigned char",
             layer_name=layer_name,
@@ -71,7 +65,6 @@ class elf(objects.StructType):
         else:
             raise ValueError(f"Unsupported ei_class value {ei_class}")
 
-        # Construct the full header
         self._hdr = self._context.object(
             symbol_table_name + constants.BANG + self._type_prefix + "Ehdr",
             layer_name=layer_name,
@@ -92,7 +85,6 @@ class elf(objects.StructType):
             return False
 
     def __getattr__(self, name):
-        # Just redirect to the corresponding header
         if name[0:2] == "e_" and name in dir(self._hdr):
             return self._hdr.__getattr__(name)
         else:
@@ -180,10 +172,8 @@ class elf(objects.StructType):
 
                 got_start = dsec.d_ptr
 
-                # link_map is stored at the second GOT entry
                 link_map_addr = got_start + got_entry_size
 
-                # It needs the kernel symbol table to create a pointer
                 link_map_ptr = self._context.object(
                     kernel_symbol_table_name + constants.BANG + "pointer",
                     offset=link_map_addr,
@@ -238,7 +228,6 @@ class elf(objects.StructType):
         dt_strent = None
 
         for phdr in self.get_program_headers():
-            # Find PT_DYNAMIC segment
             try:
                 if phdr.p_type.description != "PT_DYNAMIC":
                     continue
@@ -249,7 +238,6 @@ class elf(objects.StructType):
                 )
                 continue
 
-            # This section contains pointers to the strtab, symtab, and strent sections
             for dsec in phdr.dynamic_sections():
                 try:
                     dtag = dsec.d_tag.description
@@ -267,7 +255,6 @@ class elf(objects.StructType):
                     dt_symtab = dsec.d_ptr
 
                 elif dtag == "DT_SYMENT":
-                    # Size of the symtab symbol entry
                     dt_strent = dsec.d_ptr
 
             break
@@ -278,7 +265,6 @@ class elf(objects.StructType):
         self._cached_symtab = dt_symtab
         self._cached_strtab = dt_strtab
 
-        # Calculate number of symbol entries assuming that strtab follows symtab
         if dt_symtab < dt_strtab:
             self._cached_numsyms = (dt_strtab - dt_symtab) // dt_strent
         else:
@@ -386,8 +372,6 @@ class elf_phdr(objects.StructType):
             if self._parent_e_type.description == "ET_DYN":
                 offset = self._parent_offset + offset
         except ValueError:
-            # Unknown ELF object file type. Anyway, if the ELF object file type is not a
-            # shared object (ET_DYN), the virtual address is 'p_vaddr'.
             vollog.log(
                 constants.LOGLEVEL_VVVV,
                 f"Skipping unknown ELF object type: {self._parent_e_type}",
@@ -396,20 +380,16 @@ class elf_phdr(objects.StructType):
         return offset
 
     def dynamic_sections(self):
-        # sanity check
         try:
             if self.p_type.description != "PT_DYNAMIC":
                 return None
         except ValueError:
-            # If the value is outside the ones declared in the enumeration, an
-            # exception is raised
             vollog.log(
                 constants.LOGLEVEL_VVVV,
                 f"Skipping unknown ELF program header type: {self.p_type}",
             )
             return None
 
-        # the buffer of array starts at elf_base + our virtual address ( offset )
         arr_start = self.get_vaddr()
 
         symbol_table_name = self.get_symbol_table_name()
@@ -419,7 +399,6 @@ class elf_phdr(objects.StructType):
         ).size
 
         for i in range(256):
-            # use the real size
             idx = i * rtsize
 
             dyn = self._context.object(
@@ -439,7 +418,6 @@ class elf_linkmap(objects.StructType):
         try:
             buf = self._context.layers.read(self.vol.layer_name, self.l_name, 256)
         except exceptions.InvalidAddressException:
-            # Protection against memory smear
             vollog.log(
                 constants.LOGLEVEL_VVVV,
                 f"Invalid l_name address for ELF link map at 0x{self.vol.offset:x}",

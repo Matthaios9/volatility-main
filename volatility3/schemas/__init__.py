@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import hashlib
 import json
@@ -82,8 +79,6 @@ def valid(
     producer = input.get("metadata", {}).get("producer", {})
     if producer and producer.get("name") == "dwarf2json":
         dwarf2json_version = parse_producer_version(producer.get("version", ""))
-        # No warnings if version couldn't be parsed, as it's not our role here
-        # to validate the schema.
         if dwarf2json_version:
             if dwarf2json_check_rust_type_confusion(input, dwarf2json_version):
                 vollog.warning(
@@ -137,7 +132,6 @@ def parse_producer_version(version_string: str) -> Optional[Tuple[int]]:
     return tuple(int(d) for d in identifiers.groups())
 
 
-# dwarf2json sanity checks #
 def dwarf2json_check_rust_type_confusion(
     input: Dict[str, Any], dwarf2json_version: Tuple[int]
 ) -> bool:

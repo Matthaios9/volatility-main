@@ -1,5 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
 
 import json
 import logging
@@ -22,7 +20,6 @@ class Privs(interfaces.plugins.PluginInterface):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        # Find the sids json path (or raise error if its not in the plugin directory).
         for plugin_dir in constants.PLUGINS_PATH:
             sids_json_file_name = os.path.join(
                 plugin_dir, os.path.join("windows", "sids_and_privileges.json")
@@ -38,7 +35,6 @@ class Privs(interfaces.plugins.PluginInterface):
                 "The sids_and_privileges.json file missed from you plugin directory"
             )
 
-        # Get service sids dictionary (we need only the service sids).
         with open(sids_json_file_name) as file_handle:
             temp_json = json.load(file_handle)["privileges"]
             self.privilege_info = {
@@ -47,7 +43,6 @@ class Privs(interfaces.plugins.PluginInterface):
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
-        # Since we're calling the plugin, make sure we have the plugin's requirements
         return [
             requirements.ModuleRequirement(
                 name="kernel",
@@ -74,8 +69,6 @@ class Privs(interfaces.plugins.PluginInterface):
                 continue
 
             for value, present, enabled, default in process_token.privileges():
-                # Skip privileges whose bit positions cannot be
-                # translated to a privilege name
                 if not self.privilege_info.get(int(value)):
                     vollog.log(
                         constants.LOGLEVEL_VVV, f"Skip invalid privilege ({value})."
@@ -84,7 +77,6 @@ class Privs(interfaces.plugins.PluginInterface):
 
                 name, desc = self.privilege_info.get(int(value))
 
-                # Set the attributes
                 attributes = []
                 if present:
                     attributes.append("Present")

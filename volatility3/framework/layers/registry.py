@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import contextlib
 import logging
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple, Union
@@ -55,15 +52,12 @@ class RegistryHive(linear.LinearlyMappedLayer):
         self._cmhive_name = cmhive.get_name()
         self.hive = cmhive.Hive
 
-        # TODO: Check the checksum
         if self.hive.Signature != 0xBEE0BEE0:
             raise RegistryFormatException(
                 self.name,
                 f"Registry hive at {self._hive_offset} does not have a valid signature",
             )
 
-        # Win10 17063 introduced the Registry process to map most hives.  Check
-        # if it exists and update RegistryHive._base_layer
         try:
             registry_proc = self._find_registry_process()
             if registry_proc:
@@ -161,7 +155,6 @@ class RegistryHive(linear.LinearlyMappedLayer):
 
     def get_cell(self, cell_offset: int) -> "objects.StructType":
         """Returns the appropriate Cell value for a cell offset."""
-        # This would be an _HCELL containing CELL_DATA, but to save time we skip the size of the HCELL
         cell = self._context.object(
             object_type=self._table_name + constants.BANG + "_CELL_DATA",
             offset=cell_offset + 4,
@@ -187,13 +180,10 @@ class RegistryHive(linear.LinearlyMappedLayer):
         elif signature == "vk":
             return cell.u.KeyValue
         elif signature == "db":
-            # Big Data
             return cell.u.ValueData
         elif signature == "lf" or signature == "lh" or signature == "ri":
-            # Fast Leaf, Hash Leaf, Index Root
             return cell.u.KeyIndex
         else:
-            # It doesn't matter that we use KeyNode, we're just after the first two bytes
             vollog.debug(
                 f"Unknown Signature {signature} (0x{cell.u.KeyNode.Signature:x}) at offset {cell_offset}"
             )
@@ -225,8 +215,6 @@ class RegistryHive(linear.LinearlyMappedLayer):
         while key_array and node_key:
             subkeys = node_key[-1].get_subkeys()
             for subkey in subkeys:
-                # registry keys are not case sensitive so compare likewise
-                # https://learn.microsoft.com/en-us/windows/win32/sysinfo/structure-of-the-registry
                 if subkey.get_name().casefold() == key_array[0].casefold():
                     node_key = node_key + [subkey]
                     found_key, key_array = found_key + [key_array[0]], key_array[1:]
@@ -260,7 +248,6 @@ class RegistryHive(linear.LinearlyMappedLayer):
         high_mask = (2 ** (high_bit + 1)) - 1
         low_mask = (2**low_bit) - 1
         mask = high_mask ^ low_mask
-        # print(high_bit, low_bit, bin(mask), bin(value))
         return value & mask
 
     @classmethod
@@ -286,7 +273,6 @@ class RegistryHive(linear.LinearlyMappedLayer):
         """Translates a single cell index to a cell memory offset and the
         suboffset within it."""
 
-        # Ignore the volatile bit when determining maxaddr validity
         volatile = self._mask(offset, 31, 31) >> 31
         if offset & 0x7FFFFFFF > self._get_hive_maxaddr(volatile):
             vollog.log(
@@ -318,9 +304,6 @@ class RegistryHive(linear.LinearlyMappedLayer):
         if length < 0:
             raise ValueError("Mapping length of RegistryHive must be positive or zero")
 
-        # Return the translated offset without checking bounds within the HBIN.  The check runs into
-        # issues when pages are swapped on large HBINs, and did not seem to find any errors on single page
-        # HBINs while dramatically slowing performance.
         response = []
         current_offset = offset
         remaining_length = length
@@ -354,7 +337,6 @@ class RegistryHive(linear.LinearlyMappedLayer):
     def is_valid(self, offset: int, length: int = 1) -> bool:
         """Returns a boolean based on whether the offset is valid or not."""
         with contextlib.suppress(exceptions.InvalidAddressException):
-            # Pass this to the lower layers for now
             return all(
                 self.context.layers[layer].is_valid(offset, length)
                 for (_, _, offset, length, layer) in self.mapping(offset, length)

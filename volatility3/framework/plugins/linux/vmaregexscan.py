@@ -1,6 +1,3 @@
-# This file is Copyright 2024 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 import re
@@ -27,7 +24,6 @@ class VmaRegExScan(plugins.PluginInterface):
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
-        # Since we're calling the plugin, make sure we have the plugin's requirements
         return [
             requirements.ModuleRequirement(
                 name="kernel",
@@ -68,16 +64,12 @@ class VmaRegExScan(plugins.PluginInterface):
                 continue
             name = utility.array_to_string(task.comm)
 
-            # attempt to create a process layer for each task and skip those
-            # that cannot (e.g. kernel threads)
             proc_layer_name = task.add_process_layer()
             if not proc_layer_name:
                 continue
 
-            # get the proc_layer object from the context
             proc_layer = self.context.layers[proc_layer_name]
 
-            # get process sections for scanning
             sections = [
                 (start, size) for (start, size) in task.get_process_memory_sections()
             ]
@@ -90,17 +82,13 @@ class VmaRegExScan(plugins.PluginInterface):
             ):
                 result_data = proc_layer.read(offset, self.MAXSIZE_DEFAULT, pad=True)
 
-                # reapply the regex in order to extract just the match
                 regex_result = re.match(regex_pattern, result_data)
 
                 if regex_result:
-                    # the match is within the results_data (e.g. it fits within MAXSIZE_DEFAULT)
-                    # extract just the match itself
                     regex_match = regex_result.group(0)
                     text_result = str(regex_match, encoding="UTF-8", errors="replace")
                     bytes_result = regex_match
                 else:
-                    # the match is not with the results_data (e.g. it doesn't fit within MAXSIZE_DEFAULT)
                     text_result = str(result_data, encoding="UTF-8", errors="replace")
                     bytes_result = result_data
 

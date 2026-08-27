@@ -1,6 +1,3 @@
-# This file is Copyright 2024 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import logging
 import io
 
@@ -13,8 +10,6 @@ from volatility3.framework.objects import utility
 from volatility3.framework.constants import architectures
 from volatility3.framework.symbols import linux
 
-# Image manipulation functions are kept in the plugin,
-# to prevent a general exit on missing PIL (pillow) dependency.
 try:
     from PIL import Image
 
@@ -88,7 +83,6 @@ class Fbdev(interfaces.plugins.PluginInterface):
                     __u32 msb_right;		/* != 0 : Most significant bit is right */
                 };
         """
-        # Naturally order by RGBA
         color_mappings = [
             ("R", fb_var_screeninfo.red),
             ("G", fb_var_screeninfo.green),
@@ -133,21 +127,16 @@ class Fbdev(interfaces.plugins.PluginInterface):
         bytes_per_pixel = fb.bpp // 8
         image = Image.new("RGBA", (fb.xres_virtual, fb.yres_virtual))
 
-        # This is not designed to be extremely fast (numpy isn't available),
-        # but convenient and dynamic for any color field layout.
         for y in range(fb.yres_virtual):
             for x in range(fb.xres_virtual):
                 raw_pixel = int.from_bytes(raw_pixels.read(bytes_per_pixel), "little")
                 pixel = [0, 0, 0, 255]
-                # The framebuffer is expected to have been correctly constructed,
-                # especially by parse_fb_pixel_bitfields, to get the needed RGBA mappings.
                 for i, color_code in enumerate(["R", "G", "B", "A"]):
                     offset, length, msb_right = fb.color_fields[color_code]
                     if length == 0:
                         continue
                     color_value = (raw_pixel >> offset) & (2**length - 1)
                     if msb_right:
-                        # Reverse bit order
                         color_value = int(
                             "{:0{length}b}".format(color_value, length=length)[::-1], 2
                         )
@@ -214,13 +203,9 @@ class Fbdev(interfaces.plugins.PluginInterface):
         id = utility.array_to_string(fb_info.fix.id) or renderers.NotAvailableValue()
         color_fields = None
 
-        # 0 = color, 1 = grayscale,	>1 = FOURCC
         if fb_info.var.grayscale in [0, 1]:
             color_fields = cls.parse_fb_pixel_bitfields(fb_info.var)
 
-        # There a lot of tricky pixel formats used by drivers and vendors in include/uapi/linux/videodev2.h.
-        # As Volatility3 is not a video format converter, it is best to play it safe and let the user parse
-        # the raw data manually (with ffmpeg for example).
         elif fb_info.var.grayscale > 1:
             fourcc = linux.LinuxUtilities.convert_fourcc_code(fb_info.var.grayscale)
             warn_msg = f"""Framebuffer "{id}" uses a FOURCC pixel format "{fourcc}" that isn't natively supported.
@@ -229,8 +214,6 @@ You can try using ffmpeg to decode the raw buffer. Example usage:
 "ffmpeg -f rawvideo -video_size {fb_info.var.xres_virtual}x{fb_info.var.yres_virtual} -i <FILENAME>.raw -pix_fmt <FORMAT> output.png"."""
             vollog.warning(warn_msg)
 
-        # Prefer using the virtual resolution, instead of the visible one.
-        # This prevents missing non-visible data stored in the framebuffer.
         fb = Framebuffer(
             id,
             xres_virtual=fb_info.var.xres_virtual,

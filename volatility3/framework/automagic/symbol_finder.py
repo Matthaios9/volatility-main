@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 import os
@@ -72,7 +69,6 @@ class SymbolFinder(interfaces.automagic.AutomagicInterface):
         """Searches for SymbolTableRequirements and attempt to populate
         them."""
 
-        # Bomb out early if our details haven't been configured
         if self.symbol_class is None:
             return None
 
@@ -95,7 +91,6 @@ class SymbolFinder(interfaces.automagic.AutomagicInterface):
             ) and requirement.unsatisfied(context, parent_path):
                 for tl_sub_path, tl_requirement in self._requirements:
                     tl_parent_path = interfaces.configuration.parent_path(tl_sub_path)
-                    # Find the TranslationLayer sibling to the SymbolTableRequirement
                     if (
                         isinstance(
                             tl_requirement, requirements.TranslationLayerRequirement
@@ -123,7 +118,6 @@ class SymbolFinder(interfaces.automagic.AutomagicInterface):
         """Accepts a context, config_path and SymbolTableRequirement, with a
         constructed layer_name and scans the layer for banners."""
 
-        # Bomb out early if there's no banners
         if not self.banners:
             return None
 
@@ -131,15 +125,11 @@ class SymbolFinder(interfaces.automagic.AutomagicInterface):
 
         layer = context.layers[layer_name]
 
-        # Check if the Stacker has already found what we're looking for
         if layer.config.get(self.banner_config_key, None):
             banner_list = [
                 (0, bytes(layer.config[self.banner_config_key], "raw_unicode_escape"))
-            ]  # type: Iterable[Any]
+            ]
         else:
-            # Swap to the physical layer for scanning
-            # Only traverse down a layer if it's an intel layer
-            # TODO: Fix this so it works for layers other than just Intel
             if isinstance(layer, layers.intel.Intel):
                 layer = context.layers[layer.config["memory_layer"]]
             banner_list = layer.scan(
@@ -153,7 +143,6 @@ class SymbolFinder(interfaces.automagic.AutomagicInterface):
                 isf_path = symbols_file
                 vollog.debug(f"Using symbol library: {symbols_file}")
                 clazz = self.symbol_class
-                # Set the discovered options
                 path_join = interfaces.configuration.path_join
                 context.config[path_join(config_path, requirement.name, "class")] = (
                     clazz
@@ -165,14 +154,11 @@ class SymbolFinder(interfaces.automagic.AutomagicInterface):
                     path_join(config_path, requirement.name, "symbol_mask")
                 ] = layer.address_mask
 
-                # Keep track of the existing table names so we know which ones were added
                 old_table_names = set(context.symbol_space)
 
-                # Construct the appropriate symbol table
                 requirement.construct(context, config_path)
 
                 new_table_names = set(context.symbol_space) - old_table_names
-                # It should add only one symbol table. Ignore the next steps if it doesn't
                 if len(new_table_names) == 1:
                     new_table_name = new_table_names.pop()
                     symbol_table = context.symbol_space[new_table_name]
@@ -193,7 +179,5 @@ class SymbolFinder(interfaces.automagic.AutomagicInterface):
                 break
             else:
                 vollog.debug(f"Symbol library path not found for: {banner}")
-                # print("Kernel", banner, hex(banner_offset))
         else:
             vollog.debug("No existing banners found")
-            # TODO: Fallback to generic regex search?

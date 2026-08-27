@@ -1,6 +1,3 @@
-# This file is Copyright 2020 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import logging
 from typing import List
 
@@ -49,7 +46,6 @@ class Timers(plugins.PluginInterface):
 
         cpu_data_ptrs_ptr = kernel.get_symbol("cpu_data_ptr").address
 
-        # Returns the a pointer to the absolute address
         cpu_data_ptrs_addr = kernel.object(
             object_type="pointer",
             offset=cpu_data_ptrs_ptr,

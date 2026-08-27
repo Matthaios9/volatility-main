@@ -1,6 +1,3 @@
-# This file is Copyright 2024 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import logging
 from typing import List
 
@@ -72,11 +69,8 @@ class Kthreads(plugins.PluginInterface):
                 continue
 
             if task.has_member("worker_private"):
-                # kernels >= 5.17 e32cf5dfbe227b355776948b2c9b5691b84d1cbd
                 kthread_base_pointer = task.worker_private
             else:
-                # 5.8 <= kernels < 5.17 in 52782c92ac85c4e393eb4a903a62e6c24afa633f threadfn
-                # was added to struct kthread. task.set_child_tid is safe on those versions.
                 kthread_base_pointer = task.set_child_tid
 
             if not kthread_base_pointer.is_readable():
@@ -89,7 +83,6 @@ class Kthreads(plugins.PluginInterface):
 
             thread_name = utility.array_to_string(task.comm)
 
-            # kernels >= 5.17 in d6986ce24fc00b0638bd29efe8fb7ba7619ed2aa full_name was added to kthread
             if kthread.has_member("full_name"):
                 try:
                     thread_name = utility.pointer_to_string(

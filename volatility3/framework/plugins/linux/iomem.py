@@ -1,6 +1,3 @@
-# This file is Copyright 2023 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import logging
 from typing import List
 
@@ -51,7 +48,6 @@ class IOMem(interfaces.plugins.PluginInterface):
         """
         vmlinux = context.modules[vmlinux_module_name]
 
-        # create the resource object with protection against memory smear
         try:
             resource = vmlinux.object("resource", resource_offset, absolute=True)
         except exceptions.InvalidAddressException:
@@ -61,7 +57,6 @@ class IOMem(interfaces.plugins.PluginInterface):
             )
             return
 
-        # get name with protection against smear as following a pointer
         try:
             name = utility.pointer_to_string(resource.name, 128)
         except exceptions.InvalidAddressException:
@@ -80,8 +75,6 @@ class IOMem(interfaces.plugins.PluginInterface):
             )
             return
 
-        # mark this resource as seen in the seen set. Normally this should not be needed but will protect
-        # against possible infinite loops. Warn the user if an infinite loop would have happened.
         if resource_offset in seen:
             vollog.warning(
                 f"The resource object at {resource_offset:#x} '{name}' has already been processed, "
@@ -92,10 +85,8 @@ class IOMem(interfaces.plugins.PluginInterface):
         else:
             seen.add(resource_offset)
 
-        # yield information on this resource
         yield depth, (name, start, end)
 
-        # process child resource if this exists
         if resource.child != 0:
             yield from cls.parse_resource(
                 context,
@@ -105,7 +96,6 @@ class IOMem(interfaces.plugins.PluginInterface):
                 depth + 1,
             )
 
-        # process sibling resource if this exists
         if resource.sibling != 0:
             yield from cls.parse_resource(
                 context,
@@ -125,38 +115,29 @@ class IOMem(interfaces.plugins.PluginInterface):
             Each row of output using the parse_resource function
         """
 
-        # get the kernel module from the current context
         vmlinux_module_name = self.config["kernel"]
         vmlinux = self.context.modules[vmlinux_module_name]
 
-        # get the address for the iomem_resource
         try:
             iomem_root_offset = vmlinux.get_absolute_symbol_address("iomem_resource")
         except exceptions.SymbolError:
             iomem_root_offset = None
 
-        # only continue if iomem_root address was located
         if iomem_root_offset is not None:
-            # recursively parse the resources starting from the root resource at 'iomem_resource'
             for depth, (name, start, end) in self.parse_resource(
                 self.context, vmlinux_module_name, iomem_root_offset
             ):
-                # use format_hints to format start and end addresses for the renderers
                 yield depth, (name, format_hints.Hex(start), format_hints.Hex(end))
 
     def run(self):
-        # get the kernel module from the current context
         vmlinux_module_name = self.config["kernel"]
         vmlinux = self.context.modules[vmlinux_module_name]
 
-        # check that the iomem_resource symbol exists
-        # normally exported in /kernel/resource.c
         if not vmlinux.has_symbol("iomem_resource"):
             raise TypeError(
                 "This plugin requires the iomem_resource symbol. This symbol is not present in the supplied symbol table. This means you are either analyzing an unsupported kernel version or that your symbol table is corrupt."
             )
 
-        # error if type 'resource' is not found
         if not vmlinux.has_type("resource"):
             raise TypeError(
                 "This plugin requires the resource type. This type is not present in the supplied symbol table. This means you are either analyzing an unsupported kernel version or that your symbol table is corrupt."

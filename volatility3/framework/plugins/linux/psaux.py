@@ -1,6 +1,3 @@
-# This file is Copyright 2022 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 from typing import Optional
 
@@ -19,7 +16,6 @@ class PsAux(plugins.PluginInterface):
 
     @classmethod
     def get_requirements(cls):
-        # Since we're calling the plugin, make sure we have the plugin's requirements
         return [
             requirements.ModuleRequirement(
                 name="kernel",
@@ -50,7 +46,6 @@ class PsAux(plugins.PluginInterface):
             name: string name of the process (from task.comm)
         """
 
-        # kernel threads never have an mm as they do not have userland mappings
         try:
             mm = task.mm
         except exceptions.InvalidAddressException:
@@ -63,30 +58,22 @@ class PsAux(plugins.PluginInterface):
 
             proc_layer = self.context.layers[proc_layer_name]
 
-            # read argv from userland
             start = task.mm.arg_start
 
-            # get the size of the arguments with sanity checking
             size_to_read = task.mm.arg_end - task.mm.arg_start
             if not (0 < size_to_read <= 4096):
                 return renderers.UnreadableValue()
 
-            # attempt to read it all as partial values are invalid and misleading
             try:
                 argv = proc_layer.read(start, size_to_read)
             except exceptions.InvalidAddressException:
                 return renderers.UnreadableValue()
 
-            # the arguments are null byte terminated, replace the nulls with spaces
             s = argv.decode(encoding="utf8", errors="replace").split("\x00")
             args = " ".join(s)
         else:
-            # kernel thread
-            # [ ] mimics ps on a live system
-            # also helps identify malware masquerading as a kernel thread, which is fairly common
             args = "[" + name + "]"
 
-        # remove trailing space, if present
         if len(args) > 1 and args[-1] == " ":
             args = args[:-1]
 
@@ -95,7 +82,6 @@ class PsAux(plugins.PluginInterface):
     def _generator(self, tasks):
         """Generates a listing of processes along with command line arguments"""
 
-        # walk the process list and report the arguments
         for task in tasks:
             pid = task.pid
             ppid = task.get_parent_pid()

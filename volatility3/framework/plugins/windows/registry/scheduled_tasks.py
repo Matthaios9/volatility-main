@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import base64
 import binascii
@@ -23,7 +20,6 @@ from volatility3.plugins.windows.registry import hivelist
 
 vollog = logging.getLogger(__name__)
 
-# Reference: https://cyber.wtf/2022/06/01/windows-registry-analysis-todays-episode-tasks/
 
 
 class TimeMode(enum.Enum):
@@ -33,18 +29,12 @@ class TimeMode(enum.Enum):
 
     Once = "Once"
 
-    # run at <start_boundary> and repeat every <data1> days
     Daily = "Daily"
 
-    # run on days of week <(data2 as day_of_week bitmap)> every <data1> weeks starting at <start_boundary>
     Weekly = "Weekly"
 
-    # run in months <(data3 as months bitmap> on days <(data2:data1 as day in month bitmap)>
-    # starting at <start_boundary>
     DaysInMonths = "Days In Months"
 
-    # run in months <(data3 as months bitmap> in weeks <(data2 as week bitmap)>
-    # on days <(data1 as day_of_week bitmap)> starting at <start_boundary>
     DaysInWeeksInMonths = "Days In Weeks in Months"
 
     Unknown = "Unknown"
@@ -186,7 +176,7 @@ NULL = "\u0000"
 
 class _ScheduledTasksReader(io.BytesIO):
     def read_task_scheduler_time(self) -> Optional[datetime.datetime]:
-        _ = bool(self.read_aligned_u1())  # is_localized
+        _ = bool(self.read_aligned_u1())
         filetime = self.decode_filetime()
         if filetime is None:
             return None
@@ -572,12 +562,12 @@ class _JobSchedule:
         data2 = reader.read_u2()
         data3 = reader.read_u2()
 
-        reader.seek(2, io.SEEK_CUR)  # pad
+        reader.seek(2, io.SEEK_CUR)
         stop_tasks_at_duration_end = reader.read_bool()
         is_enabled = reader.read_bool()
-        reader.seek(6, io.SEEK_CUR)  # pad (2) + unknown (4)
+        reader.seek(6, io.SEEK_CUR)
         max_delay_seconds = reader.read_u4()
-        reader.seek(4, io.SEEK_CUR)  # pad
+        reader.seek(4, io.SEEK_CUR)
 
         return cls(
             start_boundary,
@@ -687,7 +677,7 @@ class OptionalSettings:
         if any(value is None for value in base_values):
             return None
 
-        reader.seek(4, io.SEEK_CUR)  # padding
+        reader.seek(4, io.SEEK_CUR)
 
         privileges = None
         periodicity = None
@@ -704,7 +694,7 @@ class OptionalSettings:
             periodicity = reader.read_tstimeperiod()
             deadline = reader.read_tstimeperiod()
             exclusive = reader.read_bool()
-            reader.seek(3, io.SEEK_CUR)  # padding
+            reader.seek(3, io.SEEK_CUR)
 
         return OptionalSettings(
             *base_values, privileges, periodicity, deadline, exclusive
@@ -811,22 +801,22 @@ class TaskTrigger:
         start_boundary = reader.read_task_scheduler_time()
         end_boundary = reader.read_task_scheduler_time()
 
-        _ = reader.read_u4()  # delay seconds
-        _ = reader.read_u4()  # timeout seconds
+        _ = reader.read_u4()
+        _ = reader.read_u4()
 
         repetition_interval_secs = reader.read_u4()
-        _ = reader.read_u4()  # repetition duration seconds
-        _ = reader.read_u4()  # repetition duration seconds 2
+        _ = reader.read_u4()
+        _ = reader.read_u4()
 
-        _ = reader.read_bool()  # stop at duration end
+        _ = reader.read_bool()
         reader.seek(3, io.SEEK_CUR)
         trigger_enabled = bool(reader.read_aligned_u1())
-        reader.seek(8, io.SEEK_CUR)  # unknown field
+        reader.seek(8, io.SEEK_CUR)
 
         if version >= 0x16:
             cur = reader.tell()
-            _ = reader.read_bstring()  # trigger id
-            reader.seek((8 - (reader.tell() - cur)) % 8, io.SEEK_CUR)  # pad to block
+            _ = reader.read_bstring()
+            reader.seek((8 - (reader.tell() - cur)) % 8, io.SEEK_CUR)
 
         return cls(
             start_boundary,
@@ -884,8 +874,8 @@ class TaskTrigger:
 
         if version >= 0x16:
             cur = reader.tell()
-            _ = reader.read_bstring()  # trigger id
-            reader.seek((8 - (reader.tell() - cur)) % 8, io.SEEK_CUR)  # pad to block
+            _ = reader.read_bstring()
+            reader.seek((8 - (reader.tell() - cur)) % 8, io.SEEK_CUR)
 
         return cls(
             job_schedule.start_boundary,
@@ -905,8 +895,8 @@ class TaskTrigger:
             return base
 
         subscription = reader.read_aligned_bstring_expand_sz()
-        reader.seek(8, io.SEEK_CUR)  # 2 4-byte unknown fields
-        reader.read_aligned_bstring_expand_sz()  # another unknown field
+        reader.seek(8, io.SEEK_CUR)
+        reader.read_aligned_bstring_expand_sz()
         len_value_queries = reader.read_aligned_u4()
 
         if len_value_queries is None:
@@ -943,7 +933,7 @@ class TaskTrigger:
 
         state_name = binascii.hexlify(reader.read(8)).decode("ascii")
         datalen = reader.read_aligned_u4()
-        _ = base64.b64encode(reader.read(datalen))  # state binary data
+        _ = base64.b64encode(reader.read(datalen))
         base.description = f"WNF state {state_name}"
         return base
 
@@ -970,8 +960,8 @@ class TriggerSet:
         reader = _ScheduledTasksReader(data)
 
         version = reader.read_aligned_u1()
-        _ = reader.read_task_scheduler_time()  # start boundary
-        _ = reader.read_task_scheduler_time()  # end_boundary
+        _ = reader.read_task_scheduler_time()
+        _ = reader.read_task_scheduler_time()
 
         if version is None:
             return None
@@ -1044,7 +1034,7 @@ class ActionSet:
 
             _ = (
                 reader.read_bstring()
-            )  # action identifier, usually (but not always) empty
+            )
 
             if magic == ActionType.Email.value:
                 action = TaskAction._decode_email_action(reader)
@@ -1090,7 +1080,7 @@ class DynamicInfo:
         creation_time = reader.decode_filetime()
         last_run_time = reader.decode_filetime()
 
-        reader.seek(4, io.SEEK_CUR)  # deprecated field 'TaskState'
+        reader.seek(4, io.SEEK_CUR)
 
         last_error_code = reader.read_u4()
         last_success_time = reader.decode_filetime()
@@ -1114,7 +1104,6 @@ class ScheduledTasks(interfaces.plugins.PluginInterface, timeliner.TimeLinerInte
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
-        # Since we're calling the plugin, make sure we have the plugin's requirements
         return [
             requirements.ModuleRequirement(
                 name="kernel",
@@ -1243,7 +1232,7 @@ class ScheduledTasks(interfaces.plugins.PluginInterface, timeliner.TimeLinerInte
         except (KeyError, registry.RegistryException):
             task_tree = None
 
-        return (task_key, task_tree)  # type: ignore
+        return (task_key, task_tree)
 
     @classmethod
     def _parse_task_key(
@@ -1394,8 +1383,6 @@ class ScheduledTasks(interfaces.plugins.PluginInterface, timeliner.TimeLinerInte
             )
 
     def _generator(self) -> Iterator[Tuple[int, _ScheduledTaskEntry]]:
-        # Building the dictionary ahead of time is much better for performance
-        # vs looking up each service's DLL individually.
         software_hive = self.get_software_hive(
             self.context, self.config_path, self.config["kernel"]
         )

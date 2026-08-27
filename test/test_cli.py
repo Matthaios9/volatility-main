@@ -1,11 +1,4 @@
-# volatility3 command line tests
-#
-# These require no memory image, but the conftest --volatility option must
-# still be supplied for collection to succeed.
 
-#
-# IMPORTS
-#
 
 import argparse
 from urllib.request import urlopen
@@ -17,9 +10,6 @@ from volatility3.framework import contexts, interfaces
 from volatility3.framework.configuration import requirements
 
 
-#
-# HELPER CLASSES AND FUNCTIONS
-#
 
 
 class URIConfigurable(interfaces.configuration.ConfigurableInterface):
@@ -54,9 +44,6 @@ def populate_uri_requirement(value: str):
     return context.config["plugins.TestPlugin.testfile"]
 
 
-#
-# TESTS
-#
 
 
 def test_uri_requirement_path_becomes_an_openable_url(tmp_path):

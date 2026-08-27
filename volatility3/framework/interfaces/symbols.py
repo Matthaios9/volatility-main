@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 """Symbols provide structural information about a set of bytes."""
 
 import bisect
@@ -37,7 +34,6 @@ class SymbolInterface:
                 f"Symbol names cannot contain the symbol differentiator ({constants.BANG})"
             )
 
-        # Scope can be added at a later date
         self._location = None
         self._address = address
         self._type = type
@@ -51,7 +47,6 @@ class SymbolInterface:
     @property
     def type_name(self) -> Optional[str]:
         """Returns the name of the type that the symbol represents."""
-        # Objects and ObjectTemplates should *always* get a type_name when they're constructed, so allow the IndexError
         if self.type is None:
             return None
         return self.type.vol["type_name"]
@@ -104,12 +99,10 @@ class BaseSymbolTableInterface:
         self._native_types = native_types
         self._sort_symbols: List[Tuple[int, str]] = []
 
-        # Set any provisioned class_types
         if class_types:
             for class_type in class_types:
                 self.set_type_class(class_type, class_types[class_type])
 
-    # ## Required Symbol functions
 
     def get_symbol(self, name: str) -> SymbolInterface:
         """Resolves a symbol name into a symbol object.
@@ -127,7 +120,6 @@ class BaseSymbolTableInterface:
             "Abstract property symbols not implemented by subclass."
         )
 
-    # ## Required Type functions
 
     @property
     def types(self) -> Iterable[str]:
@@ -145,7 +137,6 @@ class BaseSymbolTableInterface:
             "Abstract method get_type not implemented by subclass."
         )
 
-    # ## Required Symbol enumeration functions
 
     @property
     def enumerations(self) -> Iterable[Any]:
@@ -154,7 +145,6 @@ class BaseSymbolTableInterface:
             "Abstract property enumerations not implemented by subclass."
         )
 
-    # ## Native Type Handler
 
     @property
     def natives(self) -> "NativeTableInterface":
@@ -170,7 +160,6 @@ class BaseSymbolTableInterface:
         """
         self._native_types = value
 
-    # ## Functions for overriding classes
 
     def set_type_class(self, name: str, clazz: Type[objects.ObjectInterface]) -> None:
         """Overrides the object class for a specific Symbol type.
@@ -207,7 +196,6 @@ class BaseSymbolTableInterface:
         """Removes the associated class override for a specific Symbol type."""
         raise NotImplementedError("Abstract method del_type_class not implemented yet.")
 
-    # ## Convenience functions for location symbols
 
     def get_symbol_type(self, name: str) -> Optional[objects.Template]:
         """Resolves a symbol name into a symbol and then resolves the symbol's
@@ -221,8 +209,6 @@ class BaseSymbolTableInterface:
         """Returns the name of all symbols in this table that have type
         matching type_name."""
         for symbol_name in self.symbols:
-            # This allows for searching with and without the table name (in case multiple tables contain
-            # the same symbol name and we've not specifically been told which one)
             symbol = self.get_symbol(symbol_name)
             if symbol.type_name is not None and (
                 symbol.type_name == type_name
@@ -312,7 +298,6 @@ class SymbolTableInterface(
 ):
     """Handles a table of symbols."""
 
-    # FIXME: native_types and table_mapping aren't recorded in the configuration
     def __init__(
         self,
         context: "interfaces.context.ContextInterface",
@@ -342,7 +327,6 @@ class SymbolTableInterface(
     def build_configuration(self) -> "configuration.HierarchicalDict":
         config = super().build_configuration()
 
-        # Symbol Tables are constructable, and therefore require a class configuration variable
         config["class"] = self.__class__.__module__ + "." + self.__class__.__name__
         return config
 

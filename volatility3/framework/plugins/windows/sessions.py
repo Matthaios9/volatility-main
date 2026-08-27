@@ -1,6 +1,3 @@
-# This file is Copyright 2022 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import datetime
 import logging
@@ -46,7 +43,6 @@ class Sessions(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface)
     def _generator(self):
         filter_func = pslist.PsList.create_pid_filter(self.config.get("pid", None))
 
-        # Collect all the values as we will want to group them later
         sessions = {}
 
         for proc in pslist.PsList.list_processes(
@@ -56,10 +52,8 @@ class Sessions(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface)
         ):
             session_id = proc.get_session_id()
 
-            # Detect RDP, Console or set default value
             session_type = renderers.NotAvailableValue()
 
-            # Construct Username from Process Env
             user_domain = ""
             user_name = ""
 
@@ -71,12 +65,10 @@ class Sessions(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface)
                 if var.lower() == "sessionname":
                     session_type = val
 
-            # Concat Domain and User
             full_user = f"{user_domain}/{user_name}"
             if full_user == "/":
                 full_user = renderers.NotAvailableValue()
 
-            # Collect all the values in to a row we can yield after sorting.
             row = {
                 "session_id": session_id,
                 "process_id": proc.UniqueProcessId,
@@ -86,13 +78,11 @@ class Sessions(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface)
                 "session_type": session_type,
             }
 
-            # Add row to correct session so we can sort it later
             if session_id in sessions:
                 sessions[session_id].append(row)
             else:
                 sessions[session_id] = [row]
 
-        # Group and yield each row
         for rows in sessions.values():
             for row in rows:
                 yield (
@@ -110,8 +100,6 @@ class Sessions(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface)
     def generate_timeline(self):
         for row in self._generator():
             _depth, row_data = row
-            # Only add to timeline if we have the username
-            # Without the user context PSList output is identical
             if isinstance(row_data[4], str):
                 description = f"Process: {row_data[2]} {row_data[3]} started by user {row_data[4]}"
                 yield (description, timeliner.TimeLinerType.CREATED, row_data[5])

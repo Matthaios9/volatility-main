@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import math
 from typing import Optional, Dict, Any, List, Iterable, Tuple
 
@@ -45,11 +42,9 @@ class PdbMultiStreamFormat(linear.LinearlyMappedLayer):
         return self._pdb_symbol_table
 
     def read_streams(self):
-        # Shortcut in case they've already been read
         if self._streams:
             return None
 
-        # Recover the root table, by recovering the root table index table...
         module = self.context.module(self.pdb_symbol_table, self._base_layer, offset=0)
         entry_size = module.get_type("unsigned long").size
 
@@ -116,7 +111,6 @@ class PdbMultiStreamFormat(linear.LinearlyMappedLayer):
     def create_stream_from_pages(
         self, stream_name: str, maximum_size: int, pages: List[int]
     ) -> str:
-        # Construct a root layer based on a number of pages
         layer_name = self.name + "_" + stream_name
         path_join = interfaces.configuration.path_join
         config_path = path_join(self.config_path, stream_name)

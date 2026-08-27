@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 """Module to identify the Directory Table Base and architecture of windows
 memory images.
 
@@ -39,23 +36,14 @@ vollog = logging.getLogger(__name__)
 
 
 class Intel32LayerCheck:
-    # These addresses are at a fixed location:
-    # "The KUSER_SHARED_DATA structure is a single page (4096 bytes) in memory
-    # that is mapped at a fixed, hardcoded address in both kernel and user side of VAS."
-    # See: https://www.microsoft.com/en-us/msrc/blog/2022/04/randomizing-the-kuser_shared_data-structure-on-windows
     KUSER_USER_SPACE_ADDR = 0x7FFE0000
     KUSER_KERNEL_SPACE_ADDR = 0xFFDF0000
-    # This field offset did not change across Windows versions.
-    # Instead of storing a complete struct definition only for this check,
-    # define it locally here.
     KUSER_SHARED_DATA_NTMAJOR_OFF = 0x26C
     NT_MAJOR_VALIDS = [3, 4, 5, 6, 10]
 
     @classmethod
     def check(cls, layer: intel.Intel):
         """Generates a single response of True or False depending on whether the space is a valid Windows AS"""
-        # This constraint verifies that _KUSER_SHARED_DATA is shared
-        # between user and kernel address spaces.
         kaddr = uaddr = None
         try:
             kaddr = layer._translate(cls.KUSER_KERNEL_SPACE_ADDR)[0]
@@ -66,10 +54,8 @@ class Intel32LayerCheck:
             exceptions.PagedInvalidAddressException,
             exceptions.InvalidAddressException,
         ):
-            # Translation failed, most likely because of UADDR
             pass
 
-        # Validate by reading the _KUSER_SHARED_DATA.NtMajorVersion field
         if kaddr is not None:
             data = layer.read(
                 cls.KUSER_KERNEL_SPACE_ADDR + cls.KUSER_SHARED_DATA_NTMAJOR_OFF,
@@ -119,18 +105,14 @@ class DtbSelfReferential:
         for ref in range(0, self.page_size, self.ptr_size):
             ptr_data = page[ref : ref + self.ptr_size]
             (ptr,) = struct.unpack(self.ptr_struct, ptr_data)
-            # For both Intel-32e, bit 7 is reserved (more are reserved in PAE), so if that's ever set,
-            # we can move on
             if (ptr & self.reserved_bits) and (ptr & 0x01):
                 return None
             if ((ptr & self.mask) == (data_offset + page_offset)) and (
                 data_offset + page_offset > 0
             ):
-                # Pointer must be valid
                 if ptr & 0x01:
                     ref_pages.add(ref)
 
-        # The DTB is extremely unlikely to refer back to itself. so the number of reference should always be exactly 1
         if len(ref_pages) == 1:
             ref_page = ref_pages.pop()
             if (ref_page // self.ptr_size) in self.valid_range:
@@ -194,28 +176,22 @@ class DtbSelfRefPae(DtbSelfReferential):
     ) -> Optional[Tuple[int, int]]:
         dtb = super().__call__(data, data_offset, page_offset)
         if dtb:
-            # Find the top page
             top_pae_page = dtb[0] - 0x4000
-            # The top page should map to the next four pages after it
-            # Build what we expect the page table to be
             expected_table = b"".join(
                 [
                     struct.pack(self.ptr_struct, top_pae_page + (i * 0x1000))
                     for i in range(1, 5)
                 ]
             )
-            # Mask off the page bits of top level page map
             page_table_mask = b"\x00\xf0\xff\xff\xff\xff\xff\xff" * 4
             page_table = data[
                 top_pae_page - data_offset : top_pae_page
                 - data_offset
                 + (4 * self.ptr_size)
             ]
-            # Compare them
             anded_bytes = self._and_bytes(page_table, page_table_mask)
             if anded_bytes == expected_table:
                 return top_pae_page, dtb[1]
-            # Return None since the dtb value *isn't* None
             return None
         return dtb
 
@@ -248,7 +224,6 @@ class WindowsIntelStacker(interfaces.automagic.StackerLayerInterface):
     stack_order = 40
     exclusion_list = ["mac", "linux"]
 
-    # Group these by region so we only run over the data once
     test_sets = [
         (
             "Detecting Self-referential pointer for recent windows",
@@ -299,20 +274,17 @@ class WindowsIntelStacker(interfaces.automagic.StackerLayerInterface):
             return None
         layer = config_path = None
 
-        # Check the metadata
         if base_layer.metadata.get("os", None) == "Windows" and base_layer.metadata.get(
             "page_map_offset"
         ):
             arch = base_layer.metadata.get("architecture", None)
             if arch not in ["Intel32", "Intel64"]:
                 return None
-            # Set the layer type
             layer_type: Type = intel.WindowsIntel
             if arch == "Intel64":
                 layer_type = intel.WindowsIntel32e
             elif base_layer.metadata.get("pae", False):
                 layer_type = intel.WindowsIntelPAE
-            # Construct the layer
             new_layer_name = context.layers.free_layer_name("IntelLayer")
             config_path = interfaces.configuration.path_join(
                 "IntelHelper", new_layer_name
@@ -335,10 +307,8 @@ class WindowsIntelStacker(interfaces.automagic.StackerLayerInterface):
             vollog.debug(f"DTB was given to us by base layer: {hex(page_map_offset)}")
             return layer
 
-        # Self Referential finder
         for description, tests, sections in cls.test_sets:
             vollog.debug(description)
-            # There is a very high chance that the DTB will live in these very narrow segments, assuming we couldn't find them previously
             hits = base_layer.scan(
                 context,
                 PageMapScanner(tests=tests),
@@ -346,7 +316,6 @@ class WindowsIntelStacker(interfaces.automagic.StackerLayerInterface):
                 progress_callback=progress_callback,
             )
 
-            # Flatten the generator
             def sort_by_tests(x):
                 """Key used to sort by tests"""
                 return tests.index(x[0]), x[1]
@@ -357,7 +326,6 @@ class WindowsIntelStacker(interfaces.automagic.StackerLayerInterface):
                     pointer = struct.unpack(
                         test.ptr_struct, page_table[index : index + ptr_size]
                     )[0]
-                    # Make sure the pointer is valid, ignore large pages which would require more calculation
                     if pointer & 0x1 and not pointer & 0x80:
                         yield pointer
 
@@ -376,7 +344,6 @@ class WindowsIntelStacker(interfaces.automagic.StackerLayerInterface):
             vollog.debug(f"WindowsIntelStacker hits: {hits}")
 
             for test, page_map_offset in hits:
-                # Turn the page tables into integers and find the largest one
                 page_table = base_layer.read(page_map_offset, 0x1000)
                 ptr_size = struct.calcsize(test.ptr_struct)
                 max_pointer = get_max_pointer(page_table, test, ptr_size)
@@ -455,7 +422,6 @@ class WinSwapLayers(interfaces.automagic.AutomagicInterface):
         )
         for trans_sub_config, trans_req in self._translation_requirement:
             if not isinstance(trans_req, requirements.TranslationLayerRequirement):
-                # We need this so the type-checker knows we're a TranslationLayerRequirement
                 continue
             swap_sub_config, swap_req = self.find_swap_requirement(
                 trans_sub_config, trans_req
@@ -465,17 +431,14 @@ class WinSwapLayers(interfaces.automagic.AutomagicInterface):
             swap_config = interfaces.configuration.parent_path(swap_sub_config)
 
             if swap_req and swap_req.unsatisfied(context, swap_config):
-                # See if any of them need constructing
 
                 for swap_location in self.config.get("single_swap_locations", []):
-                    # Setup config locations/paths
                     current_layer_name = swap_req.name + str(counter)
                     current_layer_path = path_join(swap_sub_config, current_layer_name)
                     layer_loc_path = path_join(current_layer_path, "location")
                     layer_class_path = path_join(current_layer_path, "class")
                     counter += 1
 
-                    # Fill in the config
                     if swap_location:
                         context.config[current_layer_path] = current_layer_name
                         try:
@@ -493,7 +456,6 @@ class WinSwapLayers(interfaces.automagic.AutomagicInterface):
                             "volatility3.framework.layers.physical.FileLayer"
                         )
 
-                    # Add the requirement
                     new_req = requirements.TranslationLayerRequirement(
                         name=current_layer_name,
                         description="Swap Layer",

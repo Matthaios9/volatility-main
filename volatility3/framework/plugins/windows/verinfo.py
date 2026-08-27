@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import io
 import logging
@@ -34,8 +31,6 @@ class VerInfo(interfaces.plugins.PluginInterface):
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
-        ## TODO: we might add a regex option on the name later, but otherwise we're good
-        ## TODO: and we don't want any CLI options from pslist, modules, or moddump
         return [
             requirements.ModuleRequirement(
                 name="kernel",
@@ -128,10 +123,8 @@ class VerInfo(interfaces.plugins.PluginInterface):
         )
 
         if isinstance(pe.VS_FIXEDFILEINFO, list):
-            # pefile >= 2018.8.8 (estimated)
             version_struct = pe.VS_FIXEDFILEINFO[0]
         else:
-            # pefile <= 2017.11.5 (estimated)
             version_struct = pe.VS_FIXEDFILEINFO
 
         major = version_struct.ProductVersionMS >> 16
@@ -163,7 +156,6 @@ class VerInfo(interfaces.plugins.PluginInterface):
             self.context, self.config_path, "windows", "pe", class_types=pe.class_types
         )
 
-        # TODO: Fix this so it works with more than just intel layers
         physical_layer_name = self.context.layers[kernel.layer_name].config.get(
             "memory_layer", None
         )
@@ -199,7 +191,6 @@ class VerInfo(interfaces.plugins.PluginInterface):
                     if result is not None:
                         (major, minor, product, build) = result
 
-            # the pid and process are not applicable for kernel modules
             yield (
                 0,
                 (
@@ -214,7 +205,6 @@ class VerInfo(interfaces.plugins.PluginInterface):
                 ),
             )
 
-        # now go through the process and dll lists
         for proc in procs:
             proc_id = "Unknown"
             try:
@@ -269,7 +259,6 @@ class VerInfo(interfaces.plugins.PluginInterface):
 
         mods = modules.Modules.list_modules(self.context, self.config["kernel"])
 
-        # populate the session layers for kernel modules
         session_layers = modules.Modules.get_session_layers(
             context=self.context, kernel_module_name=self.config["kernel"]
         )

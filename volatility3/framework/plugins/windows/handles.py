@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 from typing import Dict, Iterator, List, Optional
@@ -24,7 +21,6 @@ class Handles(interfaces.plugins.PluginInterface):
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
-        # Since we're calling the plugin, make sure we have the plugin's requirements
         return [
             requirements.ModuleRequirement(
                 name="kernel",
@@ -69,7 +65,6 @@ class Handles(interfaces.plugins.PluginInterface):
         virtual = kernel.layer_name
 
         try:
-            # before windows 7
             if not context.layers[virtual].is_valid(handle_table_entry.Object):
                 return None
             fast_ref = handle_table_entry.Object.cast("_EX_FAST_REF")
@@ -81,7 +76,6 @@ class Handles(interfaces.plugins.PluginInterface):
 
             object_header.GrantedAccess = handle_table_entry.GrantedAccess
         except AttributeError:
-            # starting with windows 8
             is_64bit = symbols.symbol_table_is_64bit(
                 context=context, symbol_table_name=kernel.symbol_table_name
             )
@@ -108,7 +102,6 @@ class Handles(interfaces.plugins.PluginInterface):
 
                 offset = info_table & ~7
 
-            # print("LowValue: {0:#x} Magic: {1:#x} Offset: {2:#x}".format(handle_table_entry.InfoTable, magic, offset))
             object_header = context.object(
                 kernel.symbol_table_name + constants.BANG + "_OBJECT_HEADER",
                 virtual,
@@ -167,9 +160,7 @@ class Handles(interfaces.plugins.PluginInterface):
             count=100,
         )
 
-        for i, ptr in enumerate(ptrs):  # type: ignore
-            # the first entry in the table is always null. break the
-            # loop when we encounter the first null entry after that
+        for i, ptr in enumerate(ptrs):
             if i > 0 and ptr == 0:
                 break
 
@@ -255,11 +246,6 @@ class Handles(interfaces.plugins.PluginInterface):
             except exceptions.InvalidAddressException:
                 vollog.debug(f"Failed to get handle table entry at index {i}")
                 continue
-            # This triggered a backtrace in many testing samples
-            # in the level == 0 path
-            # The code above this calls `is_valid` on the `offset`
-            # It is sent but then does not validate `entry` before
-            # sending it to `_get_item`
             if not context.layers[kernel.layer_name].is_valid(entry.vol.offset):
                 continue
 

@@ -1,6 +1,3 @@
-# This file is Copyright 2020 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import logging
 from struct import unpack
 from typing import Tuple
@@ -9,7 +6,6 @@ try:
     from Crypto.Cipher import ARC4, AES
     from Crypto.Hash import HMAC
 except ImportError:
-    # Debian/Ubuntu ship pycryptodome under Cryptodome namespace
     from Cryptodome.Cipher import ARC4, AES
     from Cryptodome.Hash import HMAC
 
@@ -61,9 +57,8 @@ class Cachedump(interfaces.plugins.PluginInterface):
             hmac_md5 = HMAC.new(nlkm, ch)
             rc4key = hmac_md5.digest()
             rc4 = ARC4.new(rc4key)
-            data = rc4.encrypt(edata)  # lgtm [py/weak-cryptographic-algorithm]
+            data = rc4.encrypt(edata)
         else:
-            # Based on code from http://lab.mediaservice.net/code/cachedump.rb
             aes = AES.new(nlkm[16:32], AES.MODE_CBC, ch)
             data = b""
             for i in range(0, len(edata), 16):
@@ -159,7 +154,6 @@ class Cachedump(interfaces.plugins.PluginInterface):
                 enc_data,
                 ch,
             ) = self.parse_cache_entry(data)
-            # Skip if nothing in this cache entry
             if uname_len == 0 or len(ch) == 0:
                 continue
             dec_data = self.decrypt_hash(enc_data, nlkm, ch, not vista_or_later)

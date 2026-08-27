@@ -14,13 +14,12 @@ class XenCoreDumpLayer(elf.Elf64Layer):
     """A layer that supports the Xen Dump-Core format as documented at: https://xenbits.xen.org/docs/4.6-testing/misc/dump-core-format.txt"""
 
     _header_struct = struct.Struct("<IBBB")
-    MAGIC = 0x464C457F  # "\x7fELF"
+    MAGIC = 0x464C457F
     ELF_CLASS = linux_constants.ELF_CLASS.ELFCLASS64
 
     def __init__(
         self, context: interfaces.context.ContextInterface, config_path: str, name: str
     ) -> None:
-        # Create a custom SymbolSpace
         self._elf_table_name = intermed.IntermediateSymbolTable.create(
             context, config_path, "linux", "elf"
         )
@@ -93,7 +92,6 @@ class XenCoreDumpLayer(elf.Elf64Layer):
         if pfn_data and not p2m_data:
             for entry_index in range(len(pfn_data.entries)):
                 entry = pfn_data.entries[entry_index]
-                # TODO: Don't hardcode the maximum value here
                 if entry and entry != 0xFFFFFFFF:
                     segments.append(
                         (
@@ -106,7 +104,6 @@ class XenCoreDumpLayer(elf.Elf64Layer):
         elif p2m_data and not pfn_data:
             for entry_index in range(len(p2m_data.entries)):
                 entry = p2m_data.entries[entry_index]
-                # TODO: Don't hardcode the maximum value here
                 if entry.pfn != 0xFFFFFFFF:
                     segments.append(
                         (
@@ -152,7 +149,6 @@ class XenCoreDumpLayer(elf.Elf64Layer):
             raise elf.ElfFormatException(
                 base_layer.name, f"ELF class is not 64-bit (2): {elf_class:d}"
             )
-        # Virtualbox uses an ELF version of 0, which isn't to specification, but is ok to deal with
         return True
 
 

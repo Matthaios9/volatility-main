@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 """An automagic module to use configuration data to configure and then
 construct classes that fulfill the descendants of a :class:`~volatility3.framewo
 rk.interfaces.configuration.ConfigurableInterface`."""
@@ -36,13 +33,10 @@ class ConstructionMagic(interfaces.automagic.AutomagicInterface):
         progress_callback=None,
         optional=False,
     ) -> List[str]:
-        # Make sure we import the layers, so they can reconstructed
         framework.import_files(sys.modules["volatility3.framework.layers"])
 
         result: List[str] = []
         if requirement.unsatisfied(context, config_path):
-            # Having called validate at the top level tells us both that we need to dig deeper
-            # but also ensures that TranslationLayerRequirements have got the correct subrequirements if their class is populated
 
             subreq_config_path = interfaces.configuration.path_join(
                 config_path, requirement.name
@@ -56,13 +50,10 @@ class ConstructionMagic(interfaces.automagic.AutomagicInterface):
                         optional=optional or subreq.optional,
                     )
                 except Exception as e:
-                    # We don't really care if this fails, it tends to mean the configuration isn't complete for that item
                     vollog.log(
                         constants.LOGLEVEL_VVVV, f"Construction Exception occurred: {e}"
                     )
                 invalid = subreq.unsatisfied(context, subreq_config_path)
-                # We want to traverse optional paths, so don't check until we've tried to validate
-                # We also don't want to emit a debug message when a parent is optional, hence the optional parameter
                 if invalid and not (optional or subreq.optional):
                     vollog.log(
                         constants.LOGLEVEL_V,
@@ -78,7 +69,6 @@ class ConstructionMagic(interfaces.automagic.AutomagicInterface):
             elif isinstance(
                 requirement, interfaces.configuration.ConstructableRequirementInterface
             ):
-                # We know all the subrequirements are filled, so let's populate
                 requirement.construct(context, config_path)
 
         if progress_callback is not None:

@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import collections
 import collections.abc
@@ -71,7 +68,6 @@ def convert_value_to_data(
         )
 
     if struct_type is int and isinstance(value, int):
-        # Doubling up on the isinstance is for mypy
         return int.to_bytes(
             value,
             length=data_format.length,
@@ -169,9 +165,7 @@ class PrimitiveObject(interfaces.objects.ObjectInterface):
         else:
             value = new_value
         result = cls._struct_type.__new__(cls, value)
-        # This prevents us having to go read a context layer when recreating after unpickling
-        # Mypy complains that result doesn't have a __new_value, but using setattr causes pycharm to complain further down
-        result.__new_value = value  # type: ignore
+        result.__new_value = value
         return result
 
     def __getnewargs_ex__(self):
@@ -196,7 +190,6 @@ class PrimitiveObject(interfaces.objects.ObjectInterface):
         data_format: DataFormatInfo,
         object_info: interfaces.objects.ObjectInformation,
     ) -> TUnion[int, float, bool, bytes, str]:
-        # Don't try to lookup a 0 length data format, incase it's at an invalid offset.  Length 0 means b''
         data = b""
         if data_format.length > 0:
             data = context.layers.read(
@@ -220,9 +213,6 @@ class PrimitiveObject(interfaces.objects.ObjectInterface):
         return self.cast(self.vol.type_name)
 
 
-# This must be int (and the _struct_type must be int) because bool cannot be inherited from:
-# https://mail.python.org/pipermail/python-dev/2002-March/020822.html
-# https://mail.python.org/pipermail/python-dev/2004-February/042537.html
 class Boolean(PrimitiveObject, int):
     """Primitive Object that handles boolean types."""
 
@@ -346,7 +336,6 @@ class String(PrimitiveObject, str):
             params["encoding"] = encoding
         if errors:
             params["errors"] = errors
-        # Pass the encoding and error parameters to the string constructor to appropriately encode the string
         value = cls._struct_type.__new__(
             cls,
             cls._unmarshall(
@@ -442,9 +431,6 @@ class Pointer(Integer):
         defaults to the same layer that the pointer is currently
         instantiated in.
         """
-        # Do our own caching because lru_cache doesn't seem to memoize correctly across multiple uses
-        # Cache clearing should be done by a cast (we can add a specific method to reset a pointer,
-        # but hopefully it's not necessary)
         if layer_name is None:
             layer_name = self.vol.native_layer_name
         if self._cache.get(layer_name, None) is None:
@@ -542,7 +528,7 @@ class BitField(interfaces.objects.ObjectInterface, int):
         **kwargs,
     ) -> "BitField":
         value = base_type(context=context, object_info=object_info)
-        return int.__new__(cls, ((value & ((1 << end_bit) - 1)) >> start_bit))  # type: ignore
+        return int.__new__(cls, ((value & ((1 << end_bit) - 1)) >> start_bit))
 
     def write(self, value):
         raise NotImplementedError("Writing to BitFields is not yet implemented")
@@ -587,7 +573,7 @@ class Enumeration(interfaces.objects.ObjectInterface, int):
         **kwargs,
     ) -> "Enumeration":
         value = base_type(context=context, object_info=object_info)
-        return int.__new__(cls, value)  # type: ignore
+        return int.__new__(cls, value)
 
     def __init__(
         self,
@@ -723,8 +709,6 @@ class Array(interfaces.objects.ObjectInterface, collections.abc.Sequence):
         if subtype is not None:
             self._vol["size"] = count * subtype.size
 
-    # This overrides the little known Sequence.count(val) that returns the number of items in the list that match val
-    # Changing the name would be confusing (since we use count of an array everywhere else), so this is more important
     @property
     def count(self) -> int:
         """Returns the count dynamically."""
@@ -801,7 +785,6 @@ class Array(interfaces.objects.ObjectInterface, collections.abc.Sequence):
         """Returns the i-th item from the array."""
         result: List[interfaces.objects.Template] = []
         mask = self._context.layers[self.vol.layer_name].address_mask
-        # We use the range function to deal with slices for us
         series = range(self.vol.count)[i]
         return_list = True
         if isinstance(series, int):
@@ -854,7 +837,6 @@ class AggregateType(interfaces.objects.ObjectInterface):
             size=size,
             members=members,
         )
-        # self._check_members(members)
         self._concrete_members: Dict[str, Dict] = {}
 
     def has_member(self, member_name: str) -> bool:
@@ -898,13 +880,8 @@ class AggregateType(interfaces.objects.ObjectInterface):
             for member in template.vol.members.get("members", {}):
                 relative_offset, member_template = template.vol.members[member]
                 if member_template == old_child:
-                    # Members will give access to the mutable members list,
-                    # but in case that ever changes, do the update correctly
                     tmp_list = template.vol.members
                     tmp_list[member] = (relative_offset, new_child)
-                    # If there's trouble with mutability, consider making update_vol return a clone with the changes
-                    # (there will be a few other places that will be necessary) and/or making these part of the
-                    # permanent dictionaries rather than the non-cloneable ones
                     template.update_vol(members=tmp_list)
 
         @classmethod
@@ -939,10 +916,7 @@ class AggregateType(interfaces.objects.ObjectInterface):
     def _check_members(
         cls, members: Dict[str, Tuple[int, interfaces.objects.Template]]
     ) -> None:
-        # Members should be an iterable mapping of symbol names to tuples of (relative_offset, ObjectTemplate)
-        # An object template is a callable that when called with a context, offset, layer_name and type_name
 
-        # We duplicate this code to avoid polluting the methodspace
         agg_name = "AggregateType"
         for agg_type in AggregateTypes:
             if isinstance(cls, agg_type):
@@ -968,7 +942,7 @@ class AggregateType(interfaces.objects.ObjectInterface):
         if attr in self._concrete_members:
             return self._concrete_members[attr]
         if attr.startswith("_") and not attr.startswith("__") and "__" in attr:
-            attr = attr[attr.find("__", 1) :]  # See issue #522
+            attr = attr[attr.find("__", 1) :]
         if attr in self.vol.members:
             mask = self._context.layers[self.vol.layer_name].address_mask
             relative_offset, template = self.vol.members[attr]
@@ -985,7 +959,6 @@ class AggregateType(interfaces.objects.ObjectInterface):
             member = template(context=self._context, object_info=object_info)
             self._concrete_members[attr] = member
             return member
-        # We duplicate this code to avoid polluting the methodspace
         agg_name = "AggregateType"
         for agg_type in AggregateTypes:
             if isinstance(self, agg_type):
@@ -994,23 +967,12 @@ class AggregateType(interfaces.objects.ObjectInterface):
             f"{agg_name} has no attribute: {self.vol.type_name}.{attr}"
         )
 
-    # Disable messing around with setattr until the consequences have been considered properly
-    # For example pdbutil constructs objects and then sets values for them
-    # Some don't always match the type (for example, the data read is encoded and interpreted)
-    #
-    # def __setattr__(self, name, value):
-    #     """Method for writing specific members of a structure"""
-    #     if name in ['_concrete_members', 'vol', '_vol'] or not self.has_member(name):
-    #         return super().__setattr__(name, value)
-    #     attr = self.__getattr__(name)
-    #     return attr.write(value)
 
     def __dir__(self) -> Iterable[str]:
         """Returns a complete list of members when dir is called."""
         return list(super().__dir__()) + list(self.vol.members)
 
     def write(self, value):
-        # We duplicate this code to avoid polluting the methodspace
         agg_name = "AggregateType"
         for agg_type in AggregateTypes:
             if isinstance(self, agg_type):

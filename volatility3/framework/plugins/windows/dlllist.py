@@ -1,6 +1,3 @@
-# This file is Copyright 2024 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import contextlib
 import datetime
 import logging
@@ -26,7 +23,6 @@ class DllList(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
-        # Since we're calling the plugin, make sure we have the plugin's requirements
         return [
             requirements.ModuleRequirement(
                 name="kernel",
@@ -95,7 +91,6 @@ class DllList(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
         nt_major_version = int(kuser.NtMajorVersion)
         nt_minor_version = int(kuser.NtMinorVersion)
 
-        # LoadTime only applies to versions higher or equal to Window 7 (6.1 and higher)
         dll_load_time_field = (nt_major_version > 6) or (
             nt_major_version == 6 and nt_minor_version >= 1
         )
@@ -108,10 +103,8 @@ class DllList(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
                 BaseDllName = FullDllName = renderers.UnreadableValue()
                 with contextlib.suppress(exceptions.InvalidAddressException):
                     BaseDllName = entry.BaseDllName.get_string()
-                    # We assume that if BaseDllName points to invalid buffer, so will FullDllName
                     FullDllName = entry.FullDllName.get_string()
 
-                # Check if a name regex was passed and apply it to only show matches
                 if self.config["name"]:
                     try:
                         flags = re.I if self.config["ignore-case"] else 0
@@ -122,13 +115,11 @@ class DllList(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
                         )
                         return None
 
-                    # If Base or Full Dll Name are invalid, move on
                     if isinstance(BaseDllName, renderers.UnreadableValue) or isinstance(
                         FullDllName, renderers.UnreadableValue
                     ):
                         continue
 
-                    # If regex does not match, move on
                     if not mod_re.search(BaseDllName) and not mod_re.search(
                         FullDllName
                     ):
@@ -138,8 +129,6 @@ class DllList(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
                     continue
 
                 if dll_load_time_field:
-                    # Versions prior to 6.1 won't have the LoadTime attribute
-                    # and 32-bit version shouldn't have the Quadpart according to MSDN
                     try:
                         DllLoadTime = conversion.wintime_to_datetime(
                             entry.LoadTime.QuadPart

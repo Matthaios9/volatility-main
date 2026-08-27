@@ -1,6 +1,3 @@
-# This file is Copyright 2024 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 from typing import Iterable, Tuple
@@ -77,7 +74,6 @@ class LibraryList(interfaces.plugins.PluginInterface):
                 if link_map.l_addr and link_map.l_name:
                     yield link_map
         except exceptions.InvalidAddressException:
-            # Protection against memory smear in this VMA
             pass
 
     def _get_libdl_maps(

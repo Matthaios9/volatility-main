@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 from volatility3.framework import exceptions, renderers
 from volatility3.framework.configuration import requirements
 from volatility3.framework.interfaces import plugins
@@ -37,7 +34,7 @@ class Ifconfig(plugins.PluginInterface):
         for ifnet in mac.MacUtilities.walk_tailq(list_head, "if_link"):
             name = utility.pointer_to_string(ifnet.if_name, 32)
             unit = ifnet.if_unit
-            prom = ifnet.if_flags & 0x100 == 0x100  # IFF_PROMISC
+            prom = ifnet.if_flags & 0x100 == 0x100
 
             sock_addr_dl = ifnet.sockaddr_dl()
             if sock_addr_dl is None:

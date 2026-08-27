@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 """The configuration module contains classes and functions for interacting with
 the configuration and requirement trees.
 
@@ -52,7 +49,6 @@ ConfigSimpleType = Optional[Union[SimpleTypes, List[SimpleTypes]]]
 
 def path_join(*args) -> str:
     """Joins configuration paths together."""
-    # If a path element (particularly the first) is empty, then remove it from the list
     args = tuple(arg for arg in args if arg)
     return CONFIG_SEPARATOR.join(args)
 
@@ -407,7 +403,6 @@ class RequirementInterface(metaclass=ABCMeta):
         """
         return context.config.get(config_path, default)
 
-    # Child operations
     @property
     def requirements(self) -> Dict[str, "RequirementInterface"]:
         """Returns a dictionary of all the child requirements, indexed by
@@ -451,7 +446,6 @@ class RequirementInterface(metaclass=ABCMeta):
                 result.update(subresult)
         return result
 
-    # Validation routines
     @abstractmethod
     def unsatisfied(
         self, context: "interfaces.context.ContextInterface", config_path: str
@@ -515,8 +509,6 @@ class ClassRequirement(RequirementInterface):
         self._cls = None
 
     def __eq__(self, other):
-        # We can just use super because it checks all member of `__dict__`
-        # This appeases LGTM and does the right thing
         return super().__eq__(other)
 
     @property
@@ -535,7 +527,6 @@ class ClassRequirement(RequirementInterface):
         self._cls = None
         if value is not None and isinstance(value, str):
             if "." in value:
-                # TODO: consider importing the prefix
                 module = sys.modules.get(value[: value.rindex(".")], None)
                 class_name = value[value.rindex(".") + 1 :]
                 if hasattr(module, class_name):
@@ -571,8 +562,6 @@ class ConstructableRequirementInterface(RequirementInterface):
         self._current_class_requirements: Set[Any] = set()
 
     def __eq__(self, other):
-        # We can just use super because it checks all member of `__dict__`
-        # This appeases LGTM and does the right thing
         return super().__eq__(other)
 
     @abstractmethod
@@ -603,13 +592,10 @@ class ConstructableRequirementInterface(RequirementInterface):
         if not class_req.unsatisfied(context, subreq_config_path) and isinstance(
             class_req, ClassRequirement
         ):
-            # We have a class, and since it's validated we can construct our requirements from it
             if issubclass(class_req.cls, ConfigurableInterface):
-                # In case the class has changed, clear out the old requirements
                 for old_req in self._current_class_requirements.copy():
                     del self._requirements[old_req]
                     self._current_class_requirements.remove(old_req)
-                # And add the new ones
                 for requirement in class_req.cls.get_requirements():
                     self._current_class_requirements.add(requirement.name)
                     self.add_requirement(requirement)
@@ -632,18 +618,10 @@ class ConstructableRequirementInterface(RequirementInterface):
         if cls is None:
             return None
 
-        # These classes all have a name property
-        # We could subclass this out as a NameableInterface, but it seems a little excessive
-        # FIXME: We can't test this, because importing the other interfaces causes all kinds of import loops
-        # if not issubclass(cls, [interfaces.layers.TranslationLayerInterface,
-        #                         interfaces.symbols.SymbolTableInterface]):
-        #     return None
 
         if requirement_dict is None:
             requirement_dict = {}
 
-        # Fulfillment must happen, exceptions happening here mean the requirements aren't correct
-        # and these need to be raised and fixed, rather than caught and ignored
         obj = cls(**requirement_dict)
         context.config[config_path] = obj.name
         return obj
@@ -713,7 +691,6 @@ class ConfigurableInterface(metaclass=ABCMeta):
         result = HierarchicalDict()
         for req in self.get_requirements():
             value = self.config.get(req.name, None)
-            # Do not include the name of constructed classes
             if value is not None and not isinstance(
                 req, ConstructableRequirementInterface
             ):
@@ -775,11 +752,7 @@ class ConfigurableInterface(metaclass=ABCMeta):
             random.SystemRandom().choices(string.ascii_uppercase + string.digits, k=8)
         )
         new_config_path = path_join(base_config_path, random_config_dict)
-        # TODO: Check that the new_config_path is empty, although it's not critical if it's not since the values are merged in
 
-        # This should check that each k corresponds to a requirement and each v is of the appropriate type
-        # This would require knowledge of the new configurable itself to verify, and they should do validation in the
-        # constructor anyway, however, to prevent bad types getting into the config tree we just verify that v is a basic type
         for k, v in kwargs.items():
             if not isinstance(v, BasicTypes):
                 raise TypeError(

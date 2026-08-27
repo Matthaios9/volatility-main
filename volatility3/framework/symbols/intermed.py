@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import base64
 import codecs
@@ -28,29 +25,6 @@ from volatility3.framework.symbols import metadata, native
 vollog = logging.getLogger(__name__)
 
 
-# ## TODO
-#
-# All symbol tables should take a label to an object template
-#
-# Templates for subtypes etc should be looked up recursively just like anything else
-# We therefore need a way to unroll rolled-up types
-# Generate mangled names on the fly (prohibits external calling)
-#
-# Symbol list could be a dict with knowledge of its parent?
-# Class split is arbitrary, it's an extension for developers
-# Object template should contain both class and initial parameters
-#
-#
-# *** Resolution should not happen in the resolve function
-# It should only happen on access of contained types ***
-#
-# Recursive objects can be fixed by having caching the objects
-# (however, they have to be built first!)
-#
-# Single hop resolution is probably the solution
-# Could probably deal with it by having a property that caches
-# for container types
-#
 
 
 def _construct_delegate_function(name: str, is_property: bool = False) -> Any:
@@ -109,14 +83,11 @@ class IntermediateSymbolTable(interfaces.symbols.SymbolTableInterface):
             class_types: A dictionary of type names and classes that override StructType when they are instantiated
             symbol_mask: An address mask used for all returned symbol offsets from this table (a mask of 0 disables masking)
         """
-        # Check there are no obvious errors
-        # Open the file and test the version
         self._versions = dict((x.version, x) for x in class_subclasses(ISFormatTable))
         with resources.ResourceAccessor().open(isf_url) as fp:
             reader = codecs.getreader("utf-8")
-            json_object = json.load(reader(fp))  # type: ignore
+            json_object = json.load(reader(fp))
 
-        # Validation is expensive, but we cache to store the hashes of successfully validated json objects
         if validate and not schemas.validate(json_object):
             raise exceptions.SymbolSpaceError(
                 f"File does not pass version validation: {isf_url}"
@@ -129,7 +100,6 @@ class IntermediateSymbolTable(interfaces.symbols.SymbolTableInterface):
                 f"Invalid ISF file attempted to be parsed: {isf_url}"
             )
 
-        # Determine the delegate or throw an exception
         self._delegate = self._closest_version(
             metadata.get("format", "0.0.0"), self._versions
         )(context, config_path, name, json_object, native_types, table_mapping)
@@ -144,7 +114,6 @@ class IntermediateSymbolTable(interfaces.symbols.SymbolTableInterface):
                 f"ISF version {metadata.get('format', '0.0.0')} has been deprecated: {isf_url}"
             )
 
-        # Inherit
         super().__init__(
             context,
             config_path,
@@ -154,7 +123,6 @@ class IntermediateSymbolTable(interfaces.symbols.SymbolTableInterface):
             class_types=class_types,
         )
 
-        # Since we've been created with parameters, ensure our config is populated likewise
         self.config["isf_url"] = isf_url
         self.config["symbol_mask"] = symbol_mask
 
@@ -203,16 +171,13 @@ class IntermediateSymbolTable(interfaces.symbols.SymbolTableInterface):
         containing that string
         """
 
-        # Check user-modifiable files first, then compressed ones
         extensions = constants.ISF_EXTENSIONS
         if filename is None:
             filename = "*"
             zip_match = filename
         else:
-            # For zipfiles, the path separator is always "/", so we need to change the path
             zip_match = "/".join(os.path.split(filename))
 
-        # Check user symbol directory first, then fallback to the framework's library to allow for overloading
         vollog.log(
             constants.LOGLEVEL_VVVV,
             f"Searching for symbols in {', '.join(symbols.__path__)}",
@@ -221,7 +186,6 @@ class IntermediateSymbolTable(interfaces.symbols.SymbolTableInterface):
             if not os.path.isabs(path):
                 path = os.path.abspath(os.path.join(__file__, path))
             for extension in extensions:
-                # Hopefully these will not be large lists, otherwise this might be slow
                 try:
                     for found in (
                         pathlib.Path(path)
@@ -231,18 +195,14 @@ class IntermediateSymbolTable(interfaces.symbols.SymbolTableInterface):
                     ):
                         yield found.as_uri()
                 except FileNotFoundError:
-                    # If there's no linux symbols, don't cry about it
                     pass
 
-            # Finally try looking in zip files
             for zip_path in (
                 pathlib.Path(path).joinpath(sub_path).resolve().rglob(filename + ".zip")
             ):
-                # We have a zipfile, so run through it and look for sub files that match the filename
                 with zipfile.ZipFile(zip_path) as zfile:
                     for name in zfile.namelist():
                         for extension in extensions:
-                            # By ending with an extension (and therefore, not /), we should not return any directories
                             if name.endswith(zip_match + extension) or (
                                 zip_match == "*" and name.endswith(extension)
                             ):
@@ -339,7 +299,6 @@ class ISFormatTable(interfaces.symbols.SymbolTableInterface, metaclass=ABCMeta):
     def _get_natives(self) -> Optional[interfaces.symbols.NativeTableInterface]:
         """Determines the appropriate native_types to use from the JSON
         data."""
-        # TODO: Consider how to generate the natives entirely from the ISF
         classes = {"x64": native.x64NativeTable, "x86": native.x86NativeTable}
         for nc in sorted(classes):
             native_class = classes[nc]
@@ -351,14 +310,12 @@ class ISFormatTable(interfaces.symbols.SymbolTableInterface, metaclass=ABCMeta):
                     ):
                         break
                 except TypeError:
-                    # TODO: determine whether we should give voids a size - We don't give voids a length, whereas microsoft seemingly do
                     pass
             else:
                 vollog.debug(f"Choosing appropriate natives for symbol library: {nc}")
                 return native_class.natives
         return None
 
-    # TODO: Check the format and make use of the other metadata
 
     def _validate_json(self) -> None:
         if (
@@ -396,8 +353,6 @@ class Version1Format(ISFormatTable):
 
     def get_symbol(self, name: str) -> interfaces.symbols.SymbolInterface:
         """Returns the location offset given by the symbol name."""
-        # TODO: Add the ability to add/remove/change symbols after creation
-        # note that this should invalidate/update the cache
         if self._symbol_cache.get(name, None):
             return self._symbol_cache[name]
         symbol = self._json_object["symbols"].get(name, None)
@@ -425,12 +380,6 @@ class Version1Format(ISFormatTable):
     @property
     def types(self) -> Iterable[str]:
         """Returns an iterable (KeysView) of the available symbol type names."""
-        # We use ** instead of
-        # `set(self._json_object.get("user_types", {}).keys()).union(self.natives.types)`
-        # because converting user_types dict to a set is costly.
-        # It is more efficient to convert the (very small) self.natives.types set to a dict.
-        # FIXME: On Python3.8 support drop, merge the two dicts using the merge operator:
-        # (self._json_object.get("user_types", {}) | dict.fromkeys(self.natives.types)).keys()
         return {
             **self._json_object.get("user_types", {}),
             **dict.fromkeys(self.natives.types),
@@ -464,12 +413,10 @@ class Version1Format(ISFormatTable):
             type_name = dictionary["name"]
 
         if type_name in self.natives.types:
-            # The symbol is a native type
             native_template = self.natives.get_type(
                 self.name + constants.BANG + type_name
             )
 
-            # Add specific additional parameters, etc
             update = {}
             if type_name == "array":
                 update["count"] = dictionary["count"]
@@ -489,12 +436,9 @@ class Version1Format(ISFormatTable):
                     "end_bit": dictionary["bit_position"] + dictionary["bit_length"],
                 }
                 update["base_type"] = self._interdict_to_template(dictionary["type"])
-            # We do *not* call native_template.clone(), since it slows everything down a lot
-            # We require that the native.get_type method always returns a newly constructed python object
             native_template.update_vol(**update)
             return native_template
 
-        # Otherwise
         if dictionary["kind"] not in objects.AggregateTypes.values():
             raise exceptions.SymbolSpaceError(
                 f"Unknown Intermediate format: {dictionary}"
@@ -534,7 +478,6 @@ class Version1Format(ISFormatTable):
                 f"Enumeration for a different table requested: {enum_name}",
             )
         if enum_name not in self._json_object["enums"]:
-            # Fall back to the natives table
             raise exceptions.SymbolError(
                 enum_name,
                 self.name,
@@ -542,7 +485,6 @@ class Version1Format(ISFormatTable):
             )
         curdict = self._json_object["enums"][enum_name]
         base_type = self.natives.get_type(curdict["base"])
-        # The size isn't actually used, the base-type defines it.
         return objects.templates.ObjectTemplate(
             type_name=self.name + constants.BANG + enum_name,
             object_class=objects.Enumeration,
@@ -561,7 +503,6 @@ class Version1Format(ISFormatTable):
                 f"Symbol for a different table requested: {table_name + constants.BANG + type_name}",
             )
         if type_name not in self._json_object["user_types"]:
-            # Fall back to the natives table
             return self.natives.get_type(self.name + constants.BANG + type_name)
         curdict = self._json_object["user_types"][type_name]
         members = {}
@@ -604,7 +545,6 @@ class Version2Format(Version1Format):
                     ):
                         break
                 except TypeError:
-                    # TODO: determine whether we should give voids a size - We don't give voids a length, whereas microsoft seemingly do
                     pass
             else:
                 vollog.debug(f"Choosing appropriate natives for symbol library: {nc}")
@@ -622,7 +562,6 @@ class Version2Format(Version1Format):
                 f"Symbol for a different table requested: {table_name + constants.BANG + type_name}",
             )
         if type_name not in self._json_object["user_types"]:
-            # Fall back to the natives table
             if type_name in self.natives.types:
                 return self.natives.get_type(self.name + constants.BANG + type_name)
             else:
@@ -696,10 +635,8 @@ class Version4Format(Version3Format):
         native_dict = {}
         base_types = self._json_object["base_types"]
         for base_type in base_types:
-            # Void are ignored because voids are not a volatility primitive, they are a specific Volatility object
             if base_type != "void":
                 current = base_types[base_type]
-                # TODO: Fix up the typing of this, it bugs out because of the tuple assignment
                 if current["kind"] not in self.format_mapping:
                     raise ValueError("Unsupported base kind")
                 format_val = (current["size"], current["endian"], current["signed"])
@@ -795,7 +732,6 @@ class Version8Format(Version7Format):
         for member_name, member_value in fields.items():
             new_offset = parent_offset + member_value.get("offset", 0)
             if member_value.get("anonymous", False) and isinstance(member_value, dict):
-                # Gets the subtype from the json ISF and recursively reduce its fields
                 subtype = self._json_object["user_types"].get(
                     member_value["type"]["name"], {}
                 )
@@ -816,7 +752,6 @@ class Version8Format(Version7Format):
 
         type_definition = self._json_object["user_types"].get(type_name)
         if type_definition is None:
-            # Fall back to the natives table
             if type_name in self.natives.types:
                 return self.natives.get_type(self.name + constants.BANG + type_name)
             else:

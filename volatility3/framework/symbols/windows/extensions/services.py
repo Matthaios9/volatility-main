@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 from volatility3.framework import objects, interfaces
 from volatility3.framework import exceptions
@@ -46,8 +43,6 @@ class SERVICE_RECORD(objects.StructType):
         if self.State.description != "SERVICE_RUNNING":
             return renderers.NotApplicableValue()
 
-        # depending on whether the service is for a process
-        # or kernel driver, the binary path is stored differently
         try:
             if "PROCESS" in self.get_type():
                 return self.ServiceProcess.BinaryPath.dereference().cast(
@@ -100,9 +95,6 @@ class SERVICE_RECORD(objects.StructType):
         try:
             if hasattr(self, "PrevEntry"):
                 yield self
-                # make sure we dereference these pointers, or the
-                # is_valid() checks will apply to the pointer and
-                # not the _SERVICE_RECORD object as intended.
                 rec = self.PrevEntry
                 while rec and rec.is_valid():
                     yield rec

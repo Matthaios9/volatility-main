@@ -1,6 +1,3 @@
-# This file is Copyright 2023 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 from typing import List
 from volatility3.framework import interfaces, renderers, constants
@@ -41,7 +38,6 @@ class Addr(plugins.PluginInterface):
         except AttributeError:
             net_ns_id = None
 
-        # Interface IPv4 Addresses
         in_device = net_dev.ip_ptr.dereference().cast("in_device")
         for in_ifaddr in in_device.get_addresses():
             prefix_len = in_ifaddr.get_prefix_len()
@@ -59,7 +55,6 @@ class Addr(plugins.PluginInterface):
                 operational_state,
             )
 
-        # Interface IPv6 Addresses
         inet6_dev = net_dev.ip6_ptr.dereference().cast("inet6_dev")
         for inet6_ifaddr in inet6_dev.get_addresses():
             prefix_len = inet6_ifaddr.get_prefix_len()
@@ -84,7 +79,6 @@ class Addr(plugins.PluginInterface):
         net_device_symname = vmlinux.symbol_table_name + constants.BANG + "net_device"
         network.NetSymbols.apply(self.context.symbol_space[vmlinux.symbol_table_name])
 
-        # 'net_namespace_list' exists from kernels >= 2.6.24
         net_namespace_list = vmlinux.object_from_symbol("net_namespace_list")
         for net_ns in net_namespace_list.to_list(net_type_symname, "list"):
             yield from net_ns.dev_base_head.to_list(net_device_symname, "dev_list")
@@ -164,8 +158,6 @@ class Link(plugins.PluginInterface):
         except AttributeError:
             net_ns_id = renderers.NotAvailableValue()
 
-        # Format flags to string. Drop IFF_ to match iproute2 'ip link' output.
-        # Also, note that iproute2 removes IFF_RUNNING, see print_link_flags()
         flags_list = [
             flag.replace("IFF_", "")
             for flag in net_device.get_flag_names()
@@ -192,7 +184,6 @@ class Link(plugins.PluginInterface):
         net_type_symname = vmlinux.symbol_table_name + constants.BANG + "net"
         net_device_symname = vmlinux.symbol_table_name + constants.BANG + "net_device"
 
-        # 'net_namespace_list' exists from kernels >= 2.6.24
         net_namespace_list = vmlinux.object_from_symbol("net_namespace_list")
         for net_ns in net_namespace_list.to_list(net_type_symname, "list"):
             for net_dev in net_ns.dev_base_head.to_list(net_device_symname, "dev_list"):

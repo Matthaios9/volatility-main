@@ -1,6 +1,3 @@
-# This file is Copyright 2024 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 from typing import Generator, List, Union, Tuple
@@ -14,8 +11,6 @@ class ROW(objects.StructType):
     """A Row Structure."""
 
     def _valid_dbcs(self, dbcs_attr: int, text_attr_msb: int) -> bool:
-        # TODO this need more research and testing
-        # https://github.com/search?q=repo%3Amicrosoft%2Fterminal+DbcsAttr&type=code
         valid = text_attr_msb == 0 and dbcs_attr in (
             0x0,
             0x1,
@@ -97,7 +92,6 @@ class EXE_ALIAS_LIST(objects.StructType):
 
     def get_exename(self) -> Union[str, None]:
         exe_name = self.ExeName
-        # Windows 10 22000 and Server 20348 removed the Pointer
         if isinstance(exe_name, objects.Pointer):
             exe_name = exe_name.dereference()
             return exe_name.get_string()
@@ -118,7 +112,6 @@ class SCREEN_INFORMATION(objects.StructType):
 
     @property
     def ScreenX(self) -> int:
-        # 22000 change from an array of pointers to _ROW to an array of _ROW
         row = self.TextBufferInfo.BufferRows.Rows[0]
         if hasattr(row, "Row"):
             return row.Row.RowLength2
@@ -140,7 +133,6 @@ class SCREEN_INFORMATION(objects.StructType):
         rows_traversed = False
 
         for index, row in enumerate(reversed(rows)):
-            # the string was created based on the length in the ROW structure so it shouldn't have any bad data
             if len(row.rstrip()) > 0:
                 non_empty_index = index
                 break
@@ -204,7 +196,6 @@ class CONSOLE_INFORMATION(objects.StructType):
     def is_valid(self, max_buffers: int = 4) -> bool:
         """Determine if the structure is valid."""
 
-        # Last displayed must be between -1 and max
         if self.HistoryBufferCount < 1 or self.HistoryBufferCount > max_buffers:
             return False
 
@@ -253,7 +244,6 @@ class CONSOLE_INFORMATION(objects.StructType):
         self,
     ) -> Generator[interfaces.objects.ObjectInterface, None, None]:
         exe_alias_list = self.ExeAliasList
-        # Windows 10 22000 and Server 20348 made this a Pointer
         if isinstance(exe_alias_list, objects.Pointer):
             exe_alias_list = exe_alias_list.dereference()
         yield from exe_alias_list.to_list(
@@ -334,15 +324,12 @@ class COMMAND_HISTORY(objects.StructType):
         return self.ConsoleProcessHandle.ProcessHandle
 
     def is_valid(self, max_history: int = 50) -> bool:
-        # The count must be between zero and max
         if self.CommandCount < 0 or self.CommandCount > max_history:
             return False
 
-        # Last displayed must be between -1 and max
         if self.LastDisplayed < -1 or self.LastDisplayed > max_history:
             return False
 
-        # Process handle must be a valid pid
         if (
             self.ProcessHandle <= 0
             or self.ProcessHandle > 0xFFFF

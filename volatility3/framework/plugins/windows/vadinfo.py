@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 from typing import Callable, List, Generator, Iterable, Type, Optional, Tuple
@@ -13,7 +10,6 @@ from volatility3.plugins.windows import pslist
 
 vollog = logging.getLogger(__name__)
 
-# these are from WinNT.h
 winnt_protections = {
     "PAGE_NOACCESS": 0x01,
     "PAGE_READONLY": 0x02,
@@ -35,7 +31,7 @@ class VadInfo(interfaces.plugins.PluginInterface):
 
     _required_framework_version = (2, 4, 0)
     _version = (2, 0, 1)
-    MAXSIZE_DEFAULT = 1024 * 1024 * 1024  # 1 Gb
+    MAXSIZE_DEFAULT = 1024 * 1024 * 1024
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -43,14 +39,12 @@ class VadInfo(interfaces.plugins.PluginInterface):
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
-        # Since we're calling the plugin, make sure we have the plugin's requirements
         return [
             requirements.ModuleRequirement(
                 name="kernel",
                 description="Windows kernel",
                 architectures=["Intel32", "Intel64"],
             ),
-            # TODO: Convert this to a ListRequirement so that people can filter on sets of ranges
             requirements.IntRequirement(
                 name="address",
                 description="Process virtual memory address to include "
@@ -109,7 +103,7 @@ class VadInfo(interfaces.plugins.PluginInterface):
         values = ntkrnlmp.object(
             object_type="array", offset=addr, subtype=ntkrnlmp.get_type("int"), count=32
         )
-        return values  # type: ignore
+        return values
 
     @classmethod
     def list_vads(

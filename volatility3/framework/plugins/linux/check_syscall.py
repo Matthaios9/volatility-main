@@ -1,6 +1,3 @@
-# This file is Copyright 2025 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import logging
 from volatility3.framework import interfaces, deprecation
 from volatility3.plugins.linux.malware import check_syscall

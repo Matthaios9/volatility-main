@@ -4,7 +4,6 @@ import logging
 import os
 import sys
 
-# TODO: Rather nasty hack, when volatility's actually installed this would be unnecessary
 sys.path += ".."
 
 console = logging.StreamHandler()
@@ -16,7 +15,7 @@ logger = logging.getLogger("")
 logger.addHandler(console)
 logger.setLevel(logging.DEBUG)
 
-from volatility3 import schemas  # noqa: E402
+from volatility3 import schemas
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser("Validates ")

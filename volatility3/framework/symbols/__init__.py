@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import collections
 import collections.abc
@@ -49,7 +46,6 @@ class SymbolSpace(interfaces.symbols.SymbolSpaceInterface):
         self._dict: Dict[str, interfaces.symbols.BaseSymbolTableInterface] = (
             collections.OrderedDict()
         )
-        # Permanently cache all resolved symbols
         self._resolved: Dict[str, interfaces.objects.Template] = {}
         self._resolved_symbols: Dict[str, interfaces.objects.Template] = {}
 
@@ -72,7 +68,6 @@ class SymbolSpace(interfaces.symbols.SymbolSpaceInterface):
             count += 1
         return prefix + str(count)
 
-    ### Symbol functions
 
     def get_symbols_by_type(self, type_name: str) -> Iterable[str]:
         """Returns all symbols based on the type of the symbol."""
@@ -96,7 +91,6 @@ class SymbolSpace(interfaces.symbols.SymbolSpaceInterface):
             for symbol_name in table.get_symbols_by_location(offset=offset, size=size):
                 yield table.name + constants.BANG + symbol_name
 
-    ### Space functions
 
     def __len__(self) -> int:
         """Returns the number of tables within the space."""
@@ -120,7 +114,6 @@ class SymbolSpace(interfaces.symbols.SymbolSpaceInterface):
 
     def remove(self, key: str) -> None:
         """Removes a named symbol_list from the space."""
-        # Reset the resolved list, since we're removing some symbols
         self._resolved = {}
         del self._dict[key]
 
@@ -149,7 +142,6 @@ class SymbolSpace(interfaces.symbols.SymbolSpaceInterface):
                 )
                 continue
             if table.producer.name == producer:
-                # Run the verification
                 if not validator(
                     table.producer.version,
                     table.producer.datetime,
@@ -160,7 +152,6 @@ class SymbolSpace(interfaces.symbols.SymbolSpaceInterface):
                 continue
         return True
 
-    ### Resolution functions
 
     class UnresolvedTemplate(objects.templates.ReferenceTemplate):
         """Class to highlight when missing symbols are present.
@@ -208,13 +199,11 @@ class SymbolSpace(interfaces.symbols.SymbolSpaceInterface):
         """Iteratively resolves a type, populating linked child
         ReferenceTemplates with their properly resolved counterparts."""
         replacements = set()
-        # Whole Symbols that still need traversing
         while traverse_list:
             template_traverse_list, traverse_list = (
                 [self._resolved[traverse_list[0]]],
                 traverse_list[1:],
             )
-            # Traverse a single symbol looking for any ReferenceTemplate objects
             while template_traverse_list:
                 traverser, template_traverse_list = (
                     template_traverse_list[0],
@@ -222,8 +211,6 @@ class SymbolSpace(interfaces.symbols.SymbolSpaceInterface):
                 )
                 for child in traverser.children:
                     if isinstance(child, objects.templates.ReferenceTemplate):
-                        # If we haven't seen it before, subresolve it and also add it
-                        # to the "symbols that still need traversing" list
                         if child.vol.type_name not in self._resolved:
                             traverse_list.append(child.vol.type_name)
                             try:
@@ -236,7 +223,6 @@ class SymbolSpace(interfaces.symbols.SymbolSpaceInterface):
                                 self._resolved[child.vol.type_name] = (
                                     self.UnresolvedTemplate(child.vol.type_name)
                                 )
-                        # Stash the replacement
                         replacements.add((traverser, child))
                     elif child.children:
                         template_traverse_list.append(child)
@@ -249,9 +235,8 @@ class SymbolSpace(interfaces.symbols.SymbolSpaceInterface):
         This method ensures that all referenced templates (including
         self-referential templates) are satisfied as ObjectTemplates
         """
-        # Traverse down any resolutions
         if type_name not in self._resolved:
-            self._resolved[type_name] = self._weak_resolve(SymbolType.TYPE, type_name)  # type: ignore
+            self._resolved[type_name] = self._weak_resolve(SymbolType.TYPE, type_name)
             self._iterative_resolve([type_name])
         if isinstance(self._resolved[type_name], objects.templates.ReferenceTemplate):
             table_name = None

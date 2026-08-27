@@ -1,6 +1,3 @@
-# This file is Copyright 2025 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import logging
 import os
 from typing import List, Tuple, Iterator, Generator, Dict
@@ -22,7 +19,6 @@ class WindowStations(interfaces.plugins.PluginInterface):
     _required_framework_version = (2, 0, 0)
     _version = (1, 0, 0)
 
-    # These checks must be completed from newest -> oldest OS version.
     _win_version_file_map: List[Tuple[versions.OsDistinguisher, str]] = [
         (versions.is_win10_19577_or_later, "gui-win10-19577-x64"),
         (versions.is_win10_19041_or_later, "gui-win10-19041-x64"),
@@ -39,7 +35,6 @@ class WindowStations(interfaces.plugins.PluginInterface):
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
-        # Since we're calling the plugin, make sure we have the plugin's requirements
         return [
             requirements.ModuleRequirement(
                 name="kernel",
@@ -169,9 +164,6 @@ class WindowStations(interfaces.plugins.PluginInterface):
         ):
             _constraint, mem_object, _header = result
 
-            # enforce that objects are in a valid session
-            # this prevents smear and also ensures future pointer
-            # dereferences are performed in the correct address space (layer)
             try:
                 session_id = mem_object.get_session_id()
             except exceptions.InvalidAddressException:
@@ -180,7 +172,6 @@ class WindowStations(interfaces.plugins.PluginInterface):
             if session_id is not None:
                 session_module = session_map.get(session_id, None)
                 if session_module:
-                    # create the object its own address space (per-session)
                     yield session_module.object(
                         object_type=object_type,
                         offset=mem_object.vol.offset,
@@ -206,13 +197,11 @@ class WindowStations(interfaces.plugins.PluginInterface):
         for scanned_winsta in cls.scan_gui_object(
             context, config_path, kernel_module_name, b"Wind", "tagWINDOWSTATION"
         ):
-            # walk the list of each station found through scanning
             for winsta in scanned_winsta.traverse():
                 if winsta.vol.offset in seen:
                     continue
                 seen.add(winsta.vol.offset)
 
-                # stations need to have a name and be in a session
                 name, session_id = winsta.get_info(kernel.symbol_table_name)
                 if name and session_id is not None:
                     yield winsta, name, session_id
@@ -233,8 +222,6 @@ class WindowStations(interfaces.plugins.PluginInterface):
                 ),
             )
 
-    # Volatility 2 reported whether the station is interactive or not, but I could not determine if its algorithm
-    # is currently valid. I also did not see where the old code paths still checked the same bit mask
     def run(self):
         return renderers.TreeGrid(
             [

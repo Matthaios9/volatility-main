@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 import struct
@@ -26,20 +23,16 @@ class MacIntelStacker(interfaces.automagic.StackerLayerInterface):
         progress_callback: constants.ProgressCallback = None,
     ) -> Optional[interfaces.layers.DataLayerInterface]:
         """Attempts to identify mac within this layer."""
-        # Bail out by default unless we can stack properly
         layer = context.layers[layer_name]
         new_layer = None
         join = interfaces.configuration.path_join
 
-        # Never stack on top of an intel layer
-        # FIXME: Find a way to improve this check
         if isinstance(layer, intel.Intel):
             return None
 
         mac_banners = symbol_cache.load_cache_manager().get_identifier_dictionary(
             operating_system="mac"
         )
-        # If we have no banners, don't bother scanning
         if not mac_banners:
             vollog.info(
                 "No Mac banners found - if this is a mac plugin, please check your symbol files location"
@@ -118,7 +111,6 @@ class MacIntelStacker(interfaces.automagic.StackerLayerInterface):
 
                 dtb = tmp_dtb
 
-                # Build the new layer
                 new_layer_name = context.layers.free_layer_name("IntelLayer")
                 config_path = join("automagic", "MacIntelHelper", new_layer_name)
                 context.config[join(config_path, "memory_layer")] = layer_name

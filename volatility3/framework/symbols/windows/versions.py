@@ -39,7 +39,6 @@ class OsDistinguisher:
         self._version_check = version_check
         self._fallback_checks = fallback_checks
 
-    # try the primary method based on the pe version in the ISF
     def __call__(
         self, context: interfaces.context.ContextInterface, symbol_table: str
     ) -> bool:
@@ -62,7 +61,6 @@ class OsDistinguisher:
                 constants.LOGLEVEL_VVV, "Windows PE version data is not available"
             )
 
-        # fall back to the backup method, if necessary
         for name, member, response in self._fallback_checks:
             if member is None:
                 if (
@@ -273,9 +271,7 @@ is_windows_7_sp0 = OsDistinguisher(
     fallback_checks=[
         ("_EPROCESS", "VdmObjects", True),
         ("_EPROCESS", "UmsScheduledThreads", False),
-        # Dropped after vista
         ("_EPROCESS", "QuotaUsage", False),
-        # Added win8
         ("_EPROCESS", "WnfContext", False),
     ],
 )
@@ -285,14 +281,11 @@ is_windows_7_sp1 = OsDistinguisher(
     fallback_checks=[
         ("_EPROCESS", "VdmObjects", False),
         ("_EPROCESS", "UmsScheduledThreads", True),
-        # Dropped after vista
         ("_EPROCESS", "QuotaUsage", False),
-        # Added win8
         ("_EPROCESS", "WnfContext", False),
     ],
 )
 
-# Technically, this is win7 or less
 is_windows_7 = OsDistinguisher(
     version_check=lambda x: x == (6, 1),
     fallback_checks=[

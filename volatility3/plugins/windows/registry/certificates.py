@@ -84,7 +84,6 @@ class Certificates(interfaces.plugins.PluginInterface):
                     registry_layer.RegistryException,
                     exceptions.InvalidAddressException,
                 ):
-                    # Walk it
                     node_path = hive.get_key(top_key, return_list=True)
                     for (
                         _depth,

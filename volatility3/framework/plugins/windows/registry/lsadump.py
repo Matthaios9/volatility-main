@@ -1,6 +1,3 @@
-# This file is Copyright 2020 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import logging
 from struct import unpack
 from typing import Optional
@@ -9,7 +6,6 @@ import hashlib
 try:
     from Crypto.Cipher import ARC4, DES, AES
 except ImportError:
-    # Debian/Ubuntu ship pycryptodome under Cryptodome namespace
     from Cryptodome.Cipher import ARC4, DES, AES
 
 from volatility3.framework import interfaces, renderers, exceptions
@@ -102,7 +98,7 @@ class Lsadump(interfaces.plugins.PluginInterface):
             rc4 = ARC4.new(rc4key)
             lsa_key = rc4.decrypt(
                 obf_lsa_key[12:60]
-            )  # lgtm [py/weak-cryptographic-algorithm]
+            )
             lsa_key = lsa_key[0x10:0x20]
         else:
             lsa_key = cls.decrypt_aes(obf_lsa_key, bootkey)
@@ -154,7 +150,7 @@ class Lsadump(interfaces.plugins.PluginInterface):
         Decrypts a block of data with DES using given key.
         Note that key can be longer than 7 bytes."""
         decrypted_data = b""
-        j = 0  # key index
+        j = 0
 
         for i in range(0, len(secret), 8):
             enc_block = secret[i : i + 8]
@@ -164,7 +160,7 @@ class Lsadump(interfaces.plugins.PluginInterface):
             enc_block = enc_block + b"\x00" * int(abs(8 - len(enc_block)) % 8)
             decrypted_data += des.decrypt(
                 enc_block
-            )  # lgtm [py/weak-cryptographic-algorithm]
+            )
             j += 7
             if len(key[j : j + 7]) < 7:
                 j = len(key[j : j + 7])

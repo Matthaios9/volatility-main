@@ -49,7 +49,6 @@ class VolatilityTest:
     ) -> List[float]:
         self.create_prerequisites(plugin, image, image_hash)
 
-        # Volatility 2 Test
         print(
             f"[*] Testing {self.short_name} {plugin.name} with image {image.filepath}"
         )
@@ -122,7 +121,6 @@ class Volatility2Test(VolatilityTest):
     def create_prerequisites(
         self, plugin: VolatilityPlugin, image: VolatilityImage, image_hash
     ):
-        # Volatility 2 image info
         if not image.vol2_profile:
             print(
                 f"[*] Testing {self.short_name} imageinfo with image {image.filepath}"

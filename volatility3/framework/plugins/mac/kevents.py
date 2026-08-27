@@ -1,6 +1,3 @@
-# This file is Copyright 2020 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 from typing import Iterable, Callable, Tuple
 
@@ -58,9 +55,9 @@ class Kevents(interfaces.plugins.PluginInterface):
     ]
 
     all_filters = {
-        4: vnode_filters,  # EVFILT_VNODE
-        5: proc_filters,  # EVFILT_PROC
-        7: timer_filters,  # EVFILT_TIMER
+        4: vnode_filters,
+        5: proc_filters,
+        7: timer_filters,
     }
 
     @classmethod

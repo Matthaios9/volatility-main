@@ -1,6 +1,3 @@
-# This file is Copyright 2021 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import datetime
 import dataclasses
 import contextlib
@@ -122,8 +119,6 @@ class PsList(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
             elif task.is_user_thread:
                 name = f"{{{name}}}"
 
-        # This function may be called with a partially initialized/uninitialized task.
-        # Ensure it always returns a valid TaskFields object, ready for use in a plugin.
         valid_cred = task.cred and task.cred.is_readable()
         creation_time = None
         with contextlib.suppress(Exception):
@@ -159,11 +154,8 @@ class PsList(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
         )
         proc_layer_name = task.add_process_layer()
         if not proc_layer_name:
-            # if we can't build a proc layer we can't
-            # extract the elf
             return renderers.NotApplicableValue()
         else:
-            # Find the vma that belongs to the main ELF of the process
             file_output = "Error outputting file"
             for v in task.mm.get_vma_iter():
                 if v.vm_start == task.mm.start_code:
@@ -264,7 +256,6 @@ class PsList(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
 
         init_task = vmlinux.object_from_symbol(symbol_name="init_task")
 
-        # Note that the init_task itself is not yielded, since "ps" also never shows it.
         seen = set()
         for forward in (True, False):
             for task in init_task.tasks.to_list(

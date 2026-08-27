@@ -1,6 +1,3 @@
-# This file is Copyright 2022 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import datetime
 import logging
 from typing import Iterator, NamedTuple, Optional, Tuple, Union
@@ -82,12 +79,10 @@ class MFTScan(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
 
         layer = context.layers[memory_layer_name]
 
-        # Yara Rule to scan for MFT Header Signatures
         rules = yarascan.YaraScan.process_yara_options(
             {"yara_string": "/FILE0|FILE\\*|BAAD/"}
         )
 
-        # Read in the Symbol File
         symbol_table_name = intermed.IntermediateSymbolTable.create(
             context=context,
             config_path=config_path,
@@ -100,11 +95,9 @@ class MFTScan(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
             },
         )
 
-        # get each of the individual Field Sets
 
         mft_object_type_name = symbol_table_name + constants.BANG + "MFT_ENTRY"
 
-        # Scan the layer for Raw MFT records and parse the fields
         for offset, _rule_name, _name, _value in layer.scan(
             context=context, scanner=yarascan.YaraScanner(rules=rules)
         ):
@@ -120,17 +113,12 @@ class MFTScan(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
     def parse_standard_information_records(
         cls, mft_record: mft.MFTEntry
     ) -> Iterator[Tuple[int, MFTScanResult]]:
-        # MFT Flags determine the file type or dir
-        # If we don't have a valid enum, coerce to hex so we can keep the record
         try:
             mft_flag = mft_record.Flags.lookup()
         except ValueError:
             mft_flag = hex(mft_record.Flags)
 
-        # Standard Information Attribute
         try:
-            # There should only be one STANDARD_INFORMATION attribute, but we
-            # do this just in case.
             for std_information in mft_record.standard_information_entries():
                 yield (
                     0,
@@ -156,17 +144,13 @@ class MFTScan(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
     def parse_filename_records(
         cls, mft_record: mft.MFTEntry
     ) -> Iterator[Tuple[int, MFTScanResult]]:
-        # MFT Flags determine the file type or dir
-        # If we don't have a valid enum, coerce to hex so we can keep the record
         try:
             mft_flag = mft_record.Flags.lookup()
         except ValueError:
             mft_flag = hex(mft_record.Flags)
 
-        # File Name Attribute
         try:
             for filename_info in mft_record.filename_entries():
-                # If we don't have a valid enum, coerce to hex so we can keep the record
                 try:
                     permissions = filename_info.Flags.lookup()
                 except ValueError:
@@ -213,12 +197,6 @@ class MFTScan(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
             self.config_path,
             self.config["primary"],
         ):
-            # Convert all `objects.PrimitiveObject` to their simpler Python
-            # types. This is normally not something we would do, since it's
-            # lossy and prevents users from getting back to the data source,
-            # but in this case memory usage is so extreme due to the number of
-            # records that it becomes necessary. The rich types are still
-            # exposed through classmethods.
             yield (
                 level,
                 (
@@ -346,12 +324,6 @@ class ADS(interfaces.plugins.PluginInterface):
             self.config["primary"],
         ):
             for record in self.parse_ads_data_records(mft_entry):
-                # Convert all `objects.PrimitiveObject` to their simpler Python
-                # types. This is normally not something we would do, since it's
-                # lossy and prevents users from getting back to the data source,
-                # but in this case memory usage is so extreme due to the number of
-                # records that it becomes necessary. The rich types are still
-                # exposed through classmethods.
                 yield (
                     0,
                     (
@@ -439,7 +411,6 @@ class ResidentData(interfaces.plugins.PluginInterface):
         else:
             content = renderers.NotAvailableValue()
 
-        # Choose the longest of the two, since it often includes a DOS 8.3 name
         filename = mft_record.longest_filename() or renderers.NotAvailableValue()
 
         return cls.ResidentDataResult(
@@ -459,12 +430,6 @@ class ResidentData(interfaces.plugins.PluginInterface):
         ):
             resident_data_entry = self.parse_resident_data(mft_record)
             if resident_data_entry:
-                # Convert all `objects.PrimitiveObject` to their simpler Python
-                # types. This is normally not something we would do, since it's
-                # lossy and prevents users from getting back to the data source,
-                # but in this case memory usage is so extreme due to the number of
-                # records that it becomes necessary. The rich types are still
-                # exposed through classmethods.
                 yield (
                     0,
                     (

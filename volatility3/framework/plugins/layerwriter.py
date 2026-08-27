@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 from typing import List, Optional, Type
@@ -91,7 +88,6 @@ class LayerWriter(plugins.PluginInterface):
             for name in self.context.layers:
                 yield 0, (name,)
         else:
-            # Choose the most recently added layer that isn't virtual
             if not self.config["layers"]:
                 self.config["layers"] = []
                 for name in self.context.layers:
@@ -99,7 +95,6 @@ class LayerWriter(plugins.PluginInterface):
                         self.config["layers"] = [name]
 
             for name in self.config["layers"]:
-                # Check the layer exists and validate the output file
                 if name not in self.context.layers:
                     yield 0, (f"Layer Name {name} does not exist",)
                 else:
@@ -116,8 +111,6 @@ class LayerWriter(plugins.PluginInterface):
                         )
                         file_handle.close()
 
-                        # Update the filename, which may have changed if a file
-                        # with the same name already existed.
                         output_name = file_handle.preferred_filename
                     except OSError as excp:
                         yield 0, (f"Layer cannot be written to {output_name}: {excp}",)

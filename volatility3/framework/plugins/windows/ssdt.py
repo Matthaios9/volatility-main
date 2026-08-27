@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import os
 from typing import Any, Iterator, List, Tuple
@@ -20,7 +17,6 @@ class SSDT(plugins.PluginInterface):
 
     _required_framework_version = (2, 0, 0)
 
-    # 2.0.0 - changed the signature of `build_module_collection`
     _version = (2, 0, 0)
 
     @classmethod
@@ -61,7 +57,6 @@ class SSDT(plugins.PluginInterface):
             try:
                 module_name_with_ext = mod.BaseDllName.get_string()
             except exceptions.InvalidAddressException:
-                # there's no use for a module with no name?
                 continue
 
             module_name = os.path.splitext(module_name_with_ext)[0]
@@ -90,16 +85,10 @@ class SSDT(plugins.PluginInterface):
         ntkrnlmp = kernel
         kvo = kernel.offset
 
-        # this is just one way to enumerate the native (NT) service table.
-        # to do the same thing for the Win32K service table, we would need Win32K.sys symbol support
-        ## we could also find nt!KeServiceDescriptorTable (NT) and KeServiceDescriptorTableShadow (NT, Win32K)
         service_table_address = ntkrnlmp.get_symbol("KiServiceTable").address
         service_limit_address = ntkrnlmp.get_symbol("KiServiceLimit").address
         service_limit = ntkrnlmp.object(object_type="int", offset=service_limit_address)
 
-        # on 32-bit systems the table indexes are 32-bits and contain pointers (unsigned)
-        # on 64-bit systems the indexes are also 32-bits but they're offsets from the
-        # base address of the table and can be negative, so we need a signed data type
         is_kernel_64 = symbols.symbol_table_is_64bit(
             context=self.context, symbol_table_name=kernel.symbol_table_name
         )

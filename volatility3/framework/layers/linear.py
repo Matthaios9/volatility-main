@@ -1,6 +1,3 @@
-# This file is Copyright 2022 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import functools
 from typing import List, Optional, Tuple, Iterable
@@ -12,7 +9,6 @@ class LinearlyMappedLayer(interfaces.layers.TranslationLayerInterface):
     """Class to differentiate Linearly Mapped layers (where a => b implies that
     a + c => b + c)"""
 
-    ### Translation layer convenience function
 
     def translate(
         self, offset: int, ignore_errors: bool = False
@@ -26,15 +22,12 @@ class LinearlyMappedLayer(interfaces.layers.TranslationLayerInterface):
                 )
         else:
             if ignore_errors:
-                # We should only hit this if we ignored errors, but check anyway
                 return None, None
             raise exceptions.InvalidAddressException(
                 self.name, offset, f"Cannot translate {offset} in layer {self.name}"
             )
         return mapped_offset, layer
 
-    # ## Read/Write functions for mapped pages
-    # Redefine read here for speed reasons (so we don't call a processing method
 
     @functools.lru_cache(maxsize=512)
     def read(self, offset: int, length: int, pad: bool = False) -> bytes:

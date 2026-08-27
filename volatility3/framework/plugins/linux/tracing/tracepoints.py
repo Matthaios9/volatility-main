@@ -1,8 +1,4 @@
-# This file is Copyright 2025 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
-# Public researches: https://i.blackhat.com/USA21/Wednesday-Handouts/us-21-Fixing-A-Memory-Forensics-Blind-Spot-Linux-Kernel-Tracing-wp.pdf
 
 import logging
 from dataclasses import dataclass
@@ -79,12 +75,10 @@ class CheckTracepoints(interfaces.plugins.PluginInterface):
         """
 
         layer = context.layers[layer_name]
-        # Ignore tracepoints without attached probes
         if not tracepoint.funcs.is_readable():
             return None
 
         current_tracepoint_func = tracepoint.funcs.dereference()
-        # Inspired by kernel's debug_print_probes()
         while (
             layer.is_valid(current_tracepoint_func.vol.offset)
             and current_tracepoint_func.func.is_readable()
@@ -132,7 +126,6 @@ class CheckTracepoints(interfaces.plugins.PluginInterface):
             probe_handler_address = tracepoint_func.func
             probe_handler_symbol = module_address = module_name = None
 
-            # Try to lookup within the known modules if the probe_handler address fits
             mod_info, probe_handler_symbol = (
                 linux_utilities_modules.Modules.module_lookup_by_address(
                     context,
@@ -142,7 +135,6 @@ class CheckTracepoints(interfaces.plugins.PluginInterface):
                 )
             )
 
-            # Fetch more information about the module
             if mod_info is not None:
                 module_address = mod_info.offset
                 module_name = mod_info.name
@@ -185,11 +177,6 @@ class CheckTracepoints(interfaces.plugins.PluginInterface):
             "__stop___tracepoints_ptrs"
         )
         tracepoints_array_size = tracepoints_end - tracepoints_start.vol.offset
-        # kernel's tracepoint_ptr_deref() and tracepoint_ptr_t
-        # adjust depending on the use of PC-relative addressing
-        # or not.
-        # Relocation is commonly used to store pointers as offsets
-        # relative to their own address rather than absolute addresses/pointers.
         config_have_arch_prel32_relocations = (
             tracepoints_start.vol.subtype.type_name
             == kernel.symbol_table_name + constants.BANG + "int"
@@ -201,9 +188,6 @@ class CheckTracepoints(interfaces.plugins.PluginInterface):
                 subtype=kernel.get_type("int"),
             )
             for relative_offset in tracepoints_relative_offsets:
-                # relative_offset is the value stored at relative_offset.vol.offset
-                # See kernel's offset_to_ptr(). Example:
-                # 0xffff9da125e0 = 0x7af138        + 0xffff9d2634a8
                 absolute_address = relative_offset + relative_offset.vol.offset
                 tracepoint = kernel.object(
                     "tracepoint",

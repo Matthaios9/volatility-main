@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 """In-memory artifacts from OSX systems."""
 
 from typing import Iterator, Tuple, Any, Generator, List
@@ -55,10 +52,8 @@ class Psaux(plugins.PluginInterface):
             ):
                 continue
 
-            # Add one because the first two are usually duplicates
             argc = task.p_argc + 1
 
-            # smear protection
             if argc > 1024:
                 continue
 
@@ -78,7 +73,6 @@ class Psaux(plugins.PluginInterface):
 
                 argsstart += len(str(arg)) + 1
 
-                # deal with the stupid alignment (leading nulls) and arg duplication
                 if len(args) == 0:
                     while argsstart < task.user_stack:
                         try:
@@ -93,7 +87,6 @@ class Psaux(plugins.PluginInterface):
 
                     args.append(arg)
 
-                # also check for initial duplicates since OS X is painful
                 elif arg != args[0]:
                     args.append(arg)
 

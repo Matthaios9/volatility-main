@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 from typing import Any, Dict, Iterable, List, Tuple
@@ -39,7 +36,6 @@ except ImportError:
 class YaraScanner(interfaces.layers.ScannerInterface):
     _version = (2, 1, 1)
 
-    # yara.Rules isn't exposed, so we can't type this properly
     def __init__(self, rules) -> None:
         super().__init__()
         if rules is None:
@@ -156,8 +152,6 @@ class YaraScan(plugins.PluginInterface):
                 description="Yara rules (as a file)",
                 optional=True,
             ),
-            # This additional requirement is to follow suit with upstream, who feel that compiled rules could potentially be used to execute malicious code
-            # As such, there's a separate option to run compiled files, as happened with yara-3.9 and later
             requirements.URIRequirement(
                 name="yara_compiled_file",
                 description="Yara compiled rules (as a file)",

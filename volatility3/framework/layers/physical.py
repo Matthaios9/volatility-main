@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import logging
 import threading
 from typing import Any, Dict, IO, List, Optional, Union
@@ -65,7 +62,6 @@ class BufferDataLayer(interfaces.layers.DataLayerInterface):
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
-        # No real requirements (only the buffer).  Need to figure out if there's a better way of representing this
         return [
             requirements.BytesRequirement(
                 name="buffer",
@@ -103,11 +99,9 @@ class FileLayer(interfaces.layers.DataLayerInterface):
         self._file_: Optional[IO[Any]] = None
         self._size: Optional[int] = None
         self._maximum_address: Optional[int] = None
-        # Construct the lock now (shared if made before threading) in case we ever need it
         self._lock: Union[DummyLock, threading.Lock] = DummyLock()
         if constants.PARALLELISM == constants.Parallelism.Threading:
             self._lock = threading.Lock()
-        # Instantiate the file to throw exceptions if the file doesn't open
         _ = self._file
 
     @property
@@ -119,7 +113,6 @@ class FileLayer(interfaces.layers.DataLayerInterface):
     def _file(self) -> IO[Any]:
         """Property to prevent the initializer storing an unserializable open
         file (for context cloning)"""
-        # FIXME: Add "+" to the mode once we've determined whether write mode is enabled
         mode = "rb"
         self._file_ = self._file_ or self._accessor.open(self._location, mode)
         return self._file_
@@ -127,7 +120,6 @@ class FileLayer(interfaces.layers.DataLayerInterface):
     @property
     def maximum_address(self) -> int:
         """Returns the largest available address in the space."""
-        # Zero based, so we return the size of the file minus 1
         if self._maximum_address:
             return self._maximum_address
         with self._lock:
@@ -162,7 +154,6 @@ class FileLayer(interfaces.layers.DataLayerInterface):
                 self.name, invalid_address, "Offset outside of the buffer boundaries"
             )
 
-        # TODO: implement locking for multi-threading
         with self._lock:
             self._file.seek(offset)
             data = self._file.read(length)

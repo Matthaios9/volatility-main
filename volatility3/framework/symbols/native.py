@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import copy
 from typing import Any, Dict, Iterable, Optional, Type
@@ -11,7 +8,6 @@ from volatility3.framework import constants, interfaces, objects
 class NativeTable(interfaces.symbols.NativeTableInterface):
     """Symbol List that handles Native types."""
 
-    # FIXME: typing the native_dictionary as Tuple[interfaces.objects.ObjectInterface, str] throws many errors
     def __init__(self, name: str, native_dictionary: Dict[str, Any]) -> None:
         super().__init__(name, self)
         self._native_dictionary = copy.deepcopy(native_dictionary)
@@ -19,7 +15,6 @@ class NativeTable(interfaces.symbols.NativeTableInterface):
         for native_type in self._native_dictionary:
             native_class, _native_struct = self._native_dictionary[native_type]
             self._overrides[native_type] = native_class
-        # Create this once early, because it may get used a lot
         self._types = set(self._native_dictionary).union(
             {"enum", "array", "bitfield", "void", "string", "bytes", "function"}
         )
@@ -41,7 +36,6 @@ class NativeTable(interfaces.symbols.NativeTableInterface):
         copy.  Calling clone after every native type construction was
         extremely slow.
         """
-        # NOTE: These need updating whenever the object init signatures change
         prefix = ""
         if constants.BANG in type_name:
             name_split = type_name.split(constants.BANG)
@@ -84,7 +78,7 @@ class NativeTable(interfaces.symbols.NativeTableInterface):
         if type_name == "pointer":
             additional = {"subtype": self.get_type("void")}
         return objects.templates.ObjectTemplate(
-            self.get_type_class(type_name),  # pylint: disable=W0142
+            self.get_type_class(type_name),
             type_name=prefix + type_name,
             data_format=objects.DataFormatInfo(*native_format),
             **additional,

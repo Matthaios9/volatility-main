@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 import socket
@@ -23,13 +20,9 @@ def inet_ntop(address_family: int, packed_ip: Union[List[int], objects.Array]) -
     raise OSError("[Errno 97] Address family not supported by protocol")
 
 
-# Python's socket.AF_INET6 is 0x1e but Microsoft defines it
-# as a constant value of 0x17 in their source code. Thus we
-# need Microsoft's since that's what is found in memory.
 AF_INET = 2
 AF_INET6 = 0x17
 
-# String representations of INADDR_ANY and INADDR6_ANY
 inaddr_any = inet_ntop(socket.AF_INET, [0] * 4)
 inaddr6_any = inet_ntop(socket.AF_INET6, [0] * 16)
 
@@ -118,7 +111,6 @@ class _TCP_LISTENER(objects.StructType):
         if isinstance(dt_obj, interfaces.renderers.BaseAbsentValue):
             return dt_obj
 
-        # return None if the timestamp seems invalid
         if not (self.MIN_CREATETIME_YEAR < dt_obj.year < self.MAX_CREATETIME_YEAR):
             return None
         else:
@@ -127,17 +119,7 @@ class _TCP_LISTENER(objects.StructType):
     def get_in_addr(self):
         try:
             local_addr = self.LocalAddr.dereference()
-            # there is a rare edge case here we have to consider:
-            # if the struct has a null pointer at the LocalAddr offset,
-            # this generally means this struct has no associated local address.
-            # however, sometimes a pointer to the offset of 0 can be valid because
-            # it points to a valid virtual memory address of 0. this confuses this
-            # plugin because trying to access the nullpointer does not raise any
-            # errors, leading to errors later down the line when accessing the
-            # pointed-to _IN_ADDR addr4/6 attributes.
 
-            # addr4/6 are at the same offset, accessing the first byte covers both.
-            # if this causes no error, we can expect a valid network addr.
             _ = local_addr.pData.dereference().addr4[0]
 
             if local_addr.pData.dereference():
@@ -152,14 +134,7 @@ class _TCP_LISTENER(objects.StructType):
     def dual_stack_sockets(self):
         """Handle Windows dual-stack sockets"""
 
-        # If this pointer is valid, the socket is bound to
-        # a specific IP address. Otherwise, the socket is
-        # listening on all IP addresses of the address family.
 
-        # Note the remote address is always INADDR_ANY or
-        # INADDR6_ANY for sockets. The moment a client
-        # connects to the listener, a TCP_ENDPOINT is created
-        # and that structure contains the remote address.
 
         inaddr = self.get_in_addr()
 
@@ -217,7 +192,6 @@ class _TCP_ENDPOINT(_TCP_LISTENER):
             return None
 
     def is_valid(self):
-        # netstat calls this before validating the object itself
         try:
             state = self.State
         except exceptions.InvalidAddressException:

@@ -1,6 +1,3 @@
-# This file is Copyright 2024 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import logging
 import datetime
 import dataclasses
@@ -62,8 +59,6 @@ class FDInternal:
         Returns:
             An InodeUser dataclass
         """
-        # Ensure all types are atomic immutable. Otherwise, astuple() will take a long
-        # time doing a deepcopy of the Volatility objects.
         task_tgid = int(self.task.tgid)
         task_tid = int(self.task.pid)
         task_comm = utility.array_to_string(self.task.comm)
@@ -94,7 +89,6 @@ class FDInternal:
                 inode_size=int(inode.i_size),
             )
         else:
-            # We use the dataclasses' default values
             fd_user = FDUser(
                 task_tgid=task_tgid,
                 task_tid=task_tid,

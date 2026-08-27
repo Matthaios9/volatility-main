@@ -1,6 +1,3 @@
-# This file is Copyright 2023 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 from typing import Iterable, List, Tuple
@@ -22,7 +19,6 @@ class VmaYaraScan(interfaces.plugins.PluginInterface):
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
-        # create a list of requirements for vmayarascan
         vmayarascan_requirements = [
             requirements.ListRequirement(
                 name="pid",
@@ -46,32 +42,25 @@ class VmaYaraScan(interfaces.plugins.PluginInterface):
             ),
         ]
 
-        # get base yarascan requirements for command line options
         yarascan_requirements = yarascan.YaraScan.get_yarascan_option_requirements()
 
-        # return the combined requirements
         return yarascan_requirements + vmayarascan_requirements
 
     def _generator(self):
-        # use yarascan to parse the yara options provided and create the rules
         rules = yarascan.YaraScan.process_yara_options(dict(self.config))
 
-        sanity_check = 1024 * 1024 * 1024  # 1 GB
+        sanity_check = 1024 * 1024 * 1024
 
-        # filter based on the pid option if provided
         filter_func = pslist.PsList.create_pid_filter(self.config.get("pid", None))
         for task in pslist.PsList.list_tasks(
             context=self.context,
             vmlinux_module_name=self.config["kernel"],
             filter_func=filter_func,
         ):
-            # attempt to create a process layer for each task and skip those
-            # that cannot (e.g. kernel threads)
             proc_layer_name = task.add_process_layer()
             if not proc_layer_name:
                 continue
 
-            # get the proc_layer object from the context
             proc_layer = self.context.layers[proc_layer_name]
 
             max_vma_size = 0
@@ -92,7 +81,6 @@ class VmaYaraScan(interfaces.plugins.PluginInterface):
             scanner = yarascan.YaraScanner(rules=rules)
             scanner.chunk_size = max_vma_size
 
-            # scan the VMA data (in one contiguous block) with the yarascanner
             for start, size in vma_maps_to_scan:
                 for offset, rule_name, name, value in scanner(
                     proc_layer.read(start, size, pad=True), start

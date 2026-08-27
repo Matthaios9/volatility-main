@@ -1,6 +1,3 @@
-# This file is Copyright 2024 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 from typing import List
@@ -40,8 +37,6 @@ class GetCellRoutine(interfaces.plugins.PluginInterface):
             context=self.context, kernel_module_name=self.config["kernel"]
         )
 
-        # walk each hive and validate that the GetCellRoutine handler
-        # is inside of the kernel (ntoskrnl)
         for hive_object in hivelist.HiveList.list_hives(
             context=self.context,
             base_config_path=self.config_path,
@@ -60,7 +55,6 @@ class GetCellRoutine(interfaces.plugins.PluginInterface):
 
             if module_symbols:
                 for module_name, _ in module_symbols:
-                    # GetCellRoutine handlers should only be in the kernel
                     if module_name not in constants.windows.KERNEL_MODULE_NAMES:
                         yield (
                             0,
@@ -71,7 +65,6 @@ class GetCellRoutine(interfaces.plugins.PluginInterface):
                                 format_hints.Hex(cellroutine),
                             ),
                         )
-            # Doesn't map to any module...
             else:
                 yield (
                     0,

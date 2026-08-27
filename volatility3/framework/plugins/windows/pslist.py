@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import datetime
 import logging
@@ -23,7 +20,6 @@ class PsList(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
 
     _required_framework_version = (2, 0, 0)
 
-    # 3.0.0 - changed signature for `list_processes`
     _version = (3, 0, 1)
     PHYSICAL_DEFAULT = False
 
@@ -137,7 +133,6 @@ class PsList(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
         def filter_func(_):
             return False
 
-        # FIXME: mypy #4973 or #2608
         pid_list = pid_list or []
         filter_list = [x for x in pid_list if x is not None]
         if filter_list:
@@ -195,7 +190,6 @@ class PsList(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
         def filter_func(_):
             return False
 
-        # FIXME: mypy #4973 or #2608
         name_list = name_list or []
         filter_list = [x for x in name_list if x is not None]
         if filter_list:
@@ -243,17 +237,6 @@ class PsList(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
         ps_aph_offset = kernel.get_symbol("PsActiveProcessHead").address
         list_entry = kernel.object(object_type="_LIST_ENTRY", offset=ps_aph_offset)
 
-        # This is example code to demonstrate how to use symbol_space directly, rather than through a module:
-        #
-        # ```
-        # reloff = self.context.symbol_space.get_type(
-        #          self.config['nt_symbols'] + constants.BANG + "_EPROCESS").relative_child_offset(
-        #          "ActiveProcessLinks")
-        # ```
-        #
-        # Note: "nt_symbols!_EPROCESS" could have been used, but would rely on the "nt_symbols" symbol table not already
-        # having been present.  Strictly, the value of the requirement should be joined with the BANG character
-        # defined in the constants file
         reloff = kernel.get_type("_EPROCESS").relative_child_offset(
             "ActiveProcessLinks"
         )

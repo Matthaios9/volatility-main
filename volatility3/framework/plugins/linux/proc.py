@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 """A module containing a collection of plugins that produce data typically
 found in Linux's /proc file system."""
 
@@ -23,11 +20,10 @@ class Maps(plugins.PluginInterface):
     _required_framework_version = (2, 0, 0)
     _version = (1, 0, 3)
 
-    MAXSIZE_DEFAULT = 1024 * 1024 * 1024  # 1 Gb
+    MAXSIZE_DEFAULT = 1024 * 1024 * 1024
 
     @classmethod
     def get_requirements(cls):
-        # Since we're calling the plugin, make sure we have the plugin's requirements
         return [
             requirements.ModuleRequirement(
                 name="kernel",
@@ -136,13 +132,11 @@ class Maps(plugins.PluginInterface):
             return None
         vm_size = vm_end - vm_start
 
-        # check if vm_size is negative, this should never happen.
         if vm_size < 0:
             vollog.warning(
                 f"Skip virtual memory dump for pid {pid} between {vm_start:#x}-{vm_end:#x} as {vm_size} is negative."
             )
             return None
-        # check if vm_size is larger than the maxsize limit, and therefore is not saved out.
         if maxsize <= vm_size:
             vollog.warning(
                 f"Skip virtual memory dump for pid {pid} between {vm_start:#x}-{vm_end:#x} as {vm_size} is larger than maxsize limit of {maxsize}"
@@ -165,21 +159,17 @@ class Maps(plugins.PluginInterface):
         return file_handle
 
     def _generator(self, tasks):
-        # build filter for addresses if required
         address_list = self.config.get("address", None)
         if not address_list:
-            # do not filter as no address_list was supplied
             def vma_filter_func(_):
                 return True
 
         else:
-            # filter for any vm_start that matches the supplied address config
             def vma_filter_function(x: interfaces.objects.ObjectInterface) -> bool:
                 addrs_in_vma = [
                     addr for addr in address_list if x.vm_start <= addr <= x.vm_end
                 ]
 
-                # if any of the user supplied addresses would fall within this vma return true
                 return bool(addrs_in_vma)
 
             vma_filter_func = vma_filter_function
@@ -221,7 +211,6 @@ class Maps(plugins.PluginInterface):
                         vm_start = None
                         vm_end = None
                     if vm_start and vm_end:
-                        # only attempt to dump the memory if we have vm_start and vm_end
                         file_handle = self.vma_dump(
                             self.context,
                             task,

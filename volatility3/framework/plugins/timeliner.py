@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import abc
 import datetime
@@ -61,10 +58,8 @@ orders the results by time."""
     def get_usable_plugins(
         cls, selected_list: Optional[List[str]] = None
     ) -> List[Type]:
-        # Initialize for the run
         plugin_list = list(framework.class_subclasses(TimeLinerInterface))
 
-        # Get the filter from the configuration
         def passthrough(name: str, selected: List[str]) -> bool:
             return True
 
@@ -126,10 +121,8 @@ orders the results by time."""
     ) -> Optional[Iterable[Tuple[int, Tuple]]]:
         """Takes a timeline, sorts it and output the data from each relevant
         row from each plugin."""
-        # Generate the results for each plugin
         data = []
 
-        # Open the bodyfile now, so we can start outputting to it immediately
         if self.config.get("create-bodyfile", True):
             file_data = self.open("volatility.body")
             fp = io.TextIOWrapper(file_data, write_through=True)
@@ -181,10 +174,8 @@ orders the results by time."""
                         )
                     )
 
-                    # Write each entry because the body file doesn't need to be sorted
                     if fp:
                         times = self.timeline[(plugin_name, item)]
-                        # Body format is: MD5|name|inode|mode_as_string|UID|GID|size|atime|mtime|ctime|crtime
 
                         if self._any_time_present(times):
                             fp.write(
@@ -214,7 +205,6 @@ orders the results by time."""
 
         yield from sorted(data, key=self._sort_function)
 
-        # Write out a body file if necessary
         if self.config.get("create-bodyfile", True):
             if fp:
                 fp.close()
@@ -243,17 +233,14 @@ orders the results by time."""
     def run(self):
         """Isolate each plugin and run it."""
 
-        # Use all the plugins if there's no filter
         self.usable_plugins = self.usable_plugins or self.get_usable_plugins()
         self.automagics = self.automagics or automagic.available(self._context)
         plugins_to_run = []
         requirement_configs = {}
 
         filter_list = self.config["plugin-filter"]
-        # Identify plugins that we can run which output datetimes
         for plugin_class in self.usable_plugins:
             if not issubclass(plugin_class, TimeLinerInterface):
-                # get_usable_plugins() should filter this, but adding a safeguard just in case
                 continue
 
             if filter_list and not any(
@@ -296,7 +283,6 @@ orders the results by time."""
                 plugins_to_run.append(plugin)
 
             except exceptions.UnsatisfiedException as excp:
-                # Remove the failed plugin from the list and continue
                 vollog.debug(
                     f"Unable to satisfy {plugin_class.__name__}: {excp.unsatisfied}"
                 )

@@ -1,6 +1,3 @@
-# This file is Copyright 2024 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 from typing import Generator, Iterable, List, Tuple
@@ -69,7 +66,6 @@ class Passphrase(interfaces.plugins.PluginInterface):
         )
         base: int = data_section.VirtualAddress + module_base
         size: int = data_section.Misc.VirtualSize
-        # Looking at `Length` in TrueCrypt/Common/Password.h::Password struct
         DWORD_SIZE_BYTES: int = 4
         format = objects.DataFormatInfo(
             length=DWORD_SIZE_BYTES, byteorder="little", signed=True
@@ -89,8 +85,6 @@ class Passphrase(interfaces.plugins.PluginInterface):
         )
         min_length = self.config.get("min-length")
         for length in lengths:
-            # TrueCrypt maximum password length is 64
-            # (see TrueCrypt/Common/Password.h)
             if not min_length <= length <= 64:
                 continue
             offset = length.vol["offset"] + DWORD_SIZE_BYTES
@@ -100,21 +94,16 @@ class Passphrase(interfaces.plugins.PluginInterface):
                 offset,
                 length=length,
             )
-            # TrueCrypt/Common/Password.c permits chars in the range
-            # [0x20, 0x7F).
             if not all(0x20 <= c < 0x7F for c in passphrase):
                 continue
-            # TrueCrypt/Common/Password.h::Password struct is padded with
-            # 3 zero bytes to keep 64-byte alignment.
             buf: objects.Bytes = self.context.object(
                 pe_table_name + constants.BANG + "bytes",
                 layer_name,
-                offset + length + 1,  # +1 for '\0'-terminated password string
+                offset + length + 1,
                 length=3,
             )
             if any(buf):
                 continue
-            # Password found.
             yield offset, passphrase.decode(encoding="ascii")
 
     def _generator(self):

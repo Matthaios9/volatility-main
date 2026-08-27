@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 """Renderers.
 
 Renderers display the unified output format in some manner (be it text
@@ -64,8 +61,6 @@ class NotAvailableValue(interfaces.renderers.BaseAbsentValue):
         return "N/A"
 
 
-##########
-### Basic Types
 
 
 class Disassembly(interfaces.renderers.BasicType):
@@ -140,7 +135,7 @@ class TreeNode(interfaces.renderers.TreeNode):
         self._parent = parent
         self._path = path
         self._validate_values(values)
-        self._values = treegrid.RowStructure(*values)  # type: ignore
+        self._values = treegrid.RowStructure(*values)
 
     def __repr__(self) -> str:
         return f"<TreeNode [{self.path}] - {self._values}>"
@@ -167,9 +162,6 @@ class TreeNode(interfaces.renderers.TreeNode):
                 raise TypeError(
                     f"Values item with index {index} is the wrong type for column {column.name} (got {type(val)} but expected {column.type})"
                 )
-            # TODO: Consider how to deal with timezone naive/aware datetimes (and alert plugin uses to be precise)
-            # if isinstance(val, datetime.datetime):
-            #     tznaive = val.tzinfo is None or val.tzinfo.utcoffset(val) is None
 
     def asdict(self) -> Dict[str, Any]:
         """Returns the contents of the node as a dictionary"""
@@ -443,16 +435,13 @@ class TreeGrid(interfaces.renderers.TreeGrid):
         if not self.populated:
             self.populate()
 
-        # Find_nodes is path dependent, whereas _visit is not
-        # So in case the function modifies the node's path, find the nodes first
         children = self._find_children(node)
         accumulator = initial_accumulator
-        # We split visit into two, so that we don't have to keep calling find_children to traverse the tree
         if node is not None:
             accumulator = function(node, initial_accumulator)
         if children is not None:
             if sort_key is not None:
-                sort_key_not_none = sort_key  # Only necessary because of mypy
+                sort_key_not_none = sort_key
                 children = sorted(
                     children, key=lambda x: sort_key_not_none(x[0].values)
                 )
@@ -473,7 +462,7 @@ class TreeGrid(interfaces.renderers.TreeGrid):
             for n, children in list_of_children:
                 accumulator = function(n, accumulator)
                 if sort_key is not None:
-                    sort_key_not_none = sort_key  # Only necessary because of mypy
+                    sort_key_not_none = sort_key
                     children = sorted(
                         children, key=lambda x: sort_key_not_none(x[0].values)
                     )

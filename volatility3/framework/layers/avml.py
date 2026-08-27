@@ -1,6 +1,3 @@
-# This file is Copyright 2022 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 """Functions that read AVML files.
 
@@ -18,29 +15,24 @@ from volatility3.framework.layers import segmented
 vollog = logging.getLogger(__name__)
 
 try:
-    # TODO: Find library for windows if needed
     try:
-        # Linux
         lib_snappy = ctypes.cdll.LoadLibrary("libsnappy.so.1")
     except OSError:
         lib_snappy = None
 
     try:
         if not lib_snappy:
-            # macOS
             lib_snappy = ctypes.cdll.LoadLibrary("libsnappy.1.dylib")
     except OSError:
         lib_snappy = None
 
     try:
         if not lib_snappy:
-            # Windows 64
             lib_snappy = ctypes.cdll.LoadLibrary("snappy64")
     except OSError:
         lib_snappy = None
 
     if not lib_snappy:
-        # Windows 32
         lib_snappy = ctypes.cdll.LoadLibrary("snappy32")
 
     __snappy_uncompress = lib_snappy.snappy_uncompress
@@ -118,7 +110,6 @@ class AVMLLayer(segmented.NonLinearlySegmentedLayer):
                 ),
             )
             segments, consumed = self._read_snappy_frames(chunk_data, end - start)
-            # The returned segments are accurate the chunk_data that was passed in, but needs shifting
             for thing, mapped_offset, size, mapped_size, compressed in segments:
                 self._segments.append(
                     (
@@ -130,7 +121,6 @@ class AVMLLayer(segmented.NonLinearlySegmentedLayer):
                 )
                 self._compressed[offset + mapped_offset + avml_header_size] = compressed
 
-            # TODO: Check whatever the remaining 8 bytes are
             offset += avml_header_size + consumed + 8
 
     def _read_snappy_frames(
@@ -168,16 +158,12 @@ class AVMLLayer(segmented.NonLinearlySegmentedLayer):
                     ):
                         raise ValueError(f"Snappy header missing at offset: {offset}")
                 elif frame_type in [0x00, 0x01]:
-                    # CRC + (Un)compressed data
                     mapped_start = offset + frame_header_len
-                    # frame_crc = data[mapped_start: mapped_start + crc_len]
                     frame_data = data[
                         mapped_start + crc_len : mapped_start + frame_size
                     ]
                     if frame_type == 0x00:
-                        # Compressed data
                         frame_data = uncompress(frame_data)
-                    # TODO: Verify CRC
                     segments.append(
                         (
                             decompressed_len,
@@ -189,7 +175,6 @@ class AVMLLayer(segmented.NonLinearlySegmentedLayer):
                     )
                     decompressed_len += len(frame_data)
                 elif frame_type in range(0x2, 0x80):
-                    # Unskippable
                     raise exceptions.LayerException(
                         f"Unskippable chunk of type {frame_type} found: {offset}"
                     )

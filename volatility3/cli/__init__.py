@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 """A CommandLine User Interface for the volatility framework.
 
 User interfaces make use of the framework to:
@@ -47,14 +44,12 @@ from volatility3.framework import (
 from volatility3.framework.automagic import stacker
 from volatility3.framework.configuration import requirements
 
-# Make sure we log everything
 
 rootlog = logging.getLogger()
 vollog = logging.getLogger(__name__)
 console = logging.StreamHandler()
 console.setLevel(logging.WARNING)
 formatter = logging.Formatter("%(levelname)-8s %(name)-12s: %(message)s")
-# Trim the console down by default
 console.setFormatter(formatter)
 
 
@@ -89,7 +84,7 @@ class MuteProgress(PrintedProgress):
 class CommandLine:
     """Constructs a command-line interface object for users to run plugins."""
 
-    CLI_NAME = os.path.basename(sys.argv[0])  # vol or volatility
+    CLI_NAME = os.path.basename(sys.argv[0])
 
     def __init__(self):
         self.setup_logging()
@@ -97,7 +92,6 @@ class CommandLine:
 
     @classmethod
     def setup_logging(cls):
-        # Delay the setting of vollog for those that want to import volatility3.cli (issue #241)
         rootlog.setLevel(1)
         rootlog.addHandler(console)
 
@@ -107,7 +101,6 @@ class CommandLine:
 
         volatility3.framework.require_interface_version(2, 0, 0)
 
-        # Load up system defaults
         delayed_logs, default_config = self.load_system_defaults("vol.json")
 
         parser = volargparse.HelpfulArgParser(
@@ -251,12 +244,9 @@ class CommandLine:
 
         parser.set_defaults(**default_config)
 
-        # We have to filter out help, otherwise parse_known_args will trigger the help message before having
-        # processed the plugin choice or had the plugin subparser added.
         known_args = [arg for arg in sys.argv if arg != "--help" and arg != "-h"]
         partial_args, _ = parser.parse_known_args(known_args)
 
-        ### Start up logging
         if partial_args.log:
             file_logger = logging.FileHandler(partial_args.log)
             file_logger.setLevel(1)
@@ -279,7 +269,6 @@ class CommandLine:
         for level, msg in delayed_logs:
             vollog.log(level, msg)
 
-        ### Alter constants if necessary
         if partial_args.plugin_dirs:
             volatility3.plugins.__path__ = [
                 os.path.abspath(p) for p in partial_args.plugin_dirs.split(";")
@@ -296,7 +285,6 @@ class CommandLine:
         vollog.info(f"Volatility plugins path: {volatility3.plugins.__path__}")
         vollog.info(f"Volatility symbols path: {volatility3.symbols.__path__}")
 
-        # Set the PARALLELISM
         if partial_args.parallelism == "processes":
             constants.PARALLELISM = constants.Parallelism.Multiprocessing
         elif partial_args.parallelism == "threads":
@@ -312,11 +300,10 @@ class CommandLine:
         elif partial_args.remote_isf_url:
             constants.REMOTE_ISF_URL = partial_args.remote_isf_url
 
-        # Do the initialization
-        ctx = contexts.Context()  # Construct a blank context
+        ctx = contexts.Context()
         failures = framework.import_files(
             volatility3.plugins, True
-        )  # Will not log as console's default level is WARNING
+        )
         if failures:
             parser.epilog = (
                 "The following plugins could not be loaded (use -vv to see why): "
@@ -327,8 +314,6 @@ class CommandLine:
 
         plugin_list = framework.list_plugins()
 
-        # Discover renderers after plugin directories are loaded
-        # This allows custom renderers to be found in plugin directories
         renderers = dict(
             [
                 (x.name.lower(), x)
@@ -362,9 +347,6 @@ class CommandLine:
             metavar="PLUGIN",
         )
         for plugin in sorted(plugin_list):
-            # First line of a plugin docstring will be the short description for -h.
-            # Text after the first two consecutive new lines will be
-            # the additional description (argparse epilog).
             short_help = additional_help = None
             if plugin_list[plugin].__doc__ is not None:
                 doc_split = plugin_list[plugin].__doc__.split("\n\n", 1)
@@ -380,26 +362,16 @@ class CommandLine:
             )
             self.populate_requirements_argparse(plugin_parser, plugin_list[plugin])
 
-        # One last pass to get the renderer after we've loaded up plugins,
-        # so we can determine whether to show the banner on normal output or not...
         known_args = [arg for arg in sys.argv[1:] if arg != "--help" and arg != "-h"]
         partial_args, _ = parser.parse_known_args(known_args)
 
-        # Display banner - redirect to stderr if using structured output
         banner_output = sys.stdout
         if renderers[partial_args.renderer].structured_output:
             banner_output = sys.stderr
         banner_output.write(f"Volatility 3 Framework {constants.PACKAGE_VERSION}\n")
 
-        ###
-        # PASS TO UI
-        ###
-        # Hand the plugin requirements over to the CLI (us) and let it construct the config tree
 
-        # Run the argparser
         if HAS_ARGCOMPLETE:
-            # The autocompletion line must be after the partial_arg handling, so that it doesn't trip it
-            # before all the plugins have been added
             argcomplete.autocomplete(parser)
         args = parser.parse_args()
 
@@ -419,10 +391,6 @@ class CommandLine:
             base_config_path, plugin.__name__
         )
 
-        # Special case the -f argument because people use is so frequently
-        # It has to go here so it can be overridden by single-location if it's defined
-        # NOTE: This will *BREAK* if LayerStacker, or the automagic configuration system, changes at all
-        ###
         if args.file:
             try:
                 single_location = requirements.URIRequirement.location_from_file(
@@ -432,7 +400,6 @@ class CommandLine:
             except ValueError as excp:
                 parser.error(str(excp))
 
-        # UI fills in the config, here we load it from the config file and do it before we process the CL parameters
         if args.config:
             with open(args.config) as f:
                 json_val = json.load(f)
@@ -441,7 +408,6 @@ class CommandLine:
                     interfaces.configuration.HierarchicalDict(json_val),
                 )
 
-        # It should be up to the UI to determine which automagics to run, so this is before BACK TO THE FRAMEWORK
         automagics = automagic.choose_automagic(automagics, plugin)
         for amagic in automagics:
             chosen_configurables_list[amagic.__class__.__name__] = amagic
@@ -470,9 +436,6 @@ class CommandLine:
                 )
                 ctx.config[address] = value
 
-        ###
-        # BACK TO THE FRAMEWORK
-        ###
         constructed = None
         try:
             progress_callback = PrintedProgress()
@@ -515,7 +478,6 @@ class CommandLine:
             )
 
         try:
-            # Construct and run the plugin
             if constructed:
                 vollog.debug(
                     f"Successfully constructed {args.plugin} {constructed.version}"
@@ -547,7 +509,6 @@ class CommandLine:
         self, filename: str
     ) -> Tuple[List[Tuple[int, str]], Dict[str, Any]]:
         """Modify the main configuration based on the default configuration override"""
-        # Build the config path
         default_config_path = os.path.join(
             os.path.expanduser("~"), ".config", "volatility3", filename
         )
@@ -560,7 +521,6 @@ class CommandLine:
 
         delayed_logs = []
 
-        # Process it if the files exist
         if os.path.exists(default_config_path):
             with open(default_config_path, "rb") as config_json:
                 result = json.load(config_json)
@@ -589,12 +549,10 @@ class CommandLine:
 
     def process_exceptions(self, excp):
         """Provide useful feedback if an exception occurs during a run of a plugin."""
-        # Ensure there's nothing in the cache
         sys.stdout.write("\n\n")
         sys.stdout.flush()
         sys.stderr.flush()
 
-        # Log the full exception at a high level for easy access
         fulltrace = traceback.TracebackException.from_exception(excp).format(chain=True)
         vollog.debug("".join(fulltrace))
 
@@ -667,7 +625,6 @@ class CommandLine:
             detail = ""
             caused_by = [file_a_bug_msg]
 
-        # Code that actually renders the exception
         output = sys.stderr
         output.write(f"{general}\n")
         output.write(f"{detail}\n\n")
@@ -678,7 +635,6 @@ class CommandLine:
 
     def process_unsatisfied_exceptions(self, excp):
         """Provide useful feedback if an exception occurs during requirement fulfillment."""
-        # Add a blank newline
         print("")
         translation_failed = False
         symbols_failed = False
@@ -744,9 +700,6 @@ class CommandLine:
                                     raise FileNotFoundError(
                                         f"Non-existent file {value} passed to URIRequirement"
                                     )
-                                # as_uri builds a correctly formed file URL on
-                                # every platform, whereas prefixing the scheme
-                                # by hand leaves too many slashes on Windows
                                 value = pathlib.Path(os.path.abspath(value)).as_uri()
                     if isinstance(requirement, requirements.ListRequirement):
                         if not isinstance(value, list):
@@ -757,7 +710,6 @@ class CommandLine:
                     if not inspect.isclass(configurables_list[configurable]):
                         config_path = configurables_list[configurable].config_path
                     else:
-                        # We must be the plugin, so name it appropriately:
                         config_path = plugin_config_path
                     extended_path = interfaces.configuration.path_join(
                         config_path, requirement.name
@@ -802,7 +754,6 @@ class CommandLine:
                 CLIFileHandler.__init__(self, filename)
 
             def close(self):
-                # Don't overcommit
                 if self.closed:
                     return None
 
@@ -852,17 +803,11 @@ class CommandLine:
 
             def close(self):
                 """Closes and commits the file (by moving the temporary file to the correct name"""
-                # Don't overcommit
                 if self._file.closed:
                     return None
 
                 output_filename = self._get_final_filename()
 
-                # Update the filename, which may have changed if a file with
-                # the same name already existed. This needs to be done before
-                # closing the file, otherwise FileHandlerInterface will raise
-                # an exception. Also, the preferred_filename setter only allows
-                #  a specific set of characters, where '/' is not in that list
                 self.preferred_filename = os.path.basename(output_filename)
 
                 self._file.close()
@@ -889,7 +834,6 @@ class CommandLine:
                 f"Expected ConfigurableInterface type, not: {type(configurable)}"
             )
 
-        # Construct an argparse group
 
         for requirement in configurable.get_requirements():
             additional: Dict[str, Any] = {}
@@ -911,7 +855,6 @@ class CommandLine:
                 requirement,
                 volatility3.framework.configuration.requirements.ListRequirement,
             ):
-                # Allow a list of integers, specified with the convenient 0x hexadecimal format
                 if requirement.element_type is int:
                     additional["type"] = lambda x: int(x, 0)
                 else:

@@ -1,6 +1,3 @@
-# This file is Copyright 2020 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import logging
 import os
 from datetime import datetime
@@ -26,7 +23,6 @@ class ShimcacheMem(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterf
     _required_framework_version = (2, 0, 0)
     _version = (1, 0, 1)
 
-    # These checks must be completed from newest -> oldest OS version.
     _win_version_file_map: List[Tuple[versions.OsDistinguisher, bool, str]] = [
         (versions.is_win10, True, "shimcache-win10-x64"),
         (versions.is_win10, False, "shimcache-win10-x86"),
@@ -65,7 +61,6 @@ class ShimcacheMem(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterf
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
-        # Since we're calling the plugin, make sure we have the plugin's requirements
         return [
             requirements.ModuleRequirement(
                 name="kernel",
@@ -149,7 +144,7 @@ class ShimcacheMem(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterf
         """
 
         SHIM_NUM_ENTRIES_OFFSET = 0x8
-        SHIM_MAX_ENTRIES = 0x60  # 96 max entries in XP shim cache
+        SHIM_MAX_ENTRIES = 0x60
         SHIM_LRU_OFFSET = 0x10
         SHIM_HEADER_SIZE = 0x190
         SHIM_CACHE_ENTRY_SIZE = 0x228
@@ -270,7 +265,6 @@ class ShimcacheMem(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterf
             "PAGE",
         )
 
-        # We require both in order to accurately handle AVL table
         if not (data_sec and mod_page):
             return
 
@@ -328,7 +322,6 @@ class ShimcacheMem(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterf
 
         kernel = context.modules[kernel_module_name]
 
-        # Check RTL_AVL_TABLE at offset
         rtl_avl_table = context.object(
             shimcache_symbol_table + constants.BANG + "_RTL_AVL_TABLE",
             kernel.layer_name,
@@ -348,7 +341,6 @@ class ShimcacheMem(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterf
                 context=context, symbol_table_name=kernel.symbol_table_name
             )
             else 0x10
-            # 0x20 if context.symbol_space.get_type("pointer").size == 8 else 0x10
         )
         vollog.debug(
             f"ERESOURCE size: {ersrc_size:#x}, ERESOURCE alignment: {ersrc_alignment:#x}"
@@ -430,7 +422,6 @@ class ShimcacheMem(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterf
         mod_page_offset, mod_page_size = mod_page
         data_sec_offset, data_sec_size = data_sec
 
-        # iterate over ahcache kernel module's .data section in search of *two* SHIM handles
         shim_heads = []
 
         vollog.debug(f"PAGE offset: {mod_page_offset:#x}")
@@ -471,8 +462,6 @@ class ShimcacheMem(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterf
             vollog.debug("Failed to identify two valid SHIM_CACHE_HANDLE structures")
             return
 
-        # On Windows 8 x64, the first cache contains the shim cache.
-        # On Windows 8 x86, 8.1 x86/x64, and 10, the second cache contains the shim cache.
         if (
             not symbols.symbol_table_is_64bit(
                 context=context, symbol_table_name=kernel.symbol_table_name
@@ -615,7 +604,6 @@ class ShimcacheMem(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterf
             class_types=pe.class_types,
         )
 
-        # code taken from Win32KBase._section_chunks (win32_core.py)
         dos_header = context.object(
             pe_table_name + constants.BANG + "_IMAGE_DOS_HEADER",
             kernel.layer_name,

@@ -1,6 +1,3 @@
-# This file is Copyright 2020 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 import ntpath
@@ -31,7 +28,6 @@ class DumpFiles(interfaces.plugins.PluginInterface):
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
-        # Since we're calling the plugin, make sure we have the plugin's requirements
         return [
             requirements.ModuleRequirement(
                 name="kernel",
@@ -93,12 +89,7 @@ class DumpFiles(interfaces.plugins.PluginInterface):
         :return: result status
         """
         filedata = open_method(desired_file_name)
-        # Description of these variables:
-        #   memoffset: offset in the specified layer where the page begins
-        #   fileoffset: write to this offset in the destination file
-        #   datasize: size of the page
 
-        # track number of bytes written so we don't write empty files to disk
         bytes_written = 0
         try:
             for memoffset, fileoffset, datasize in memory_object.get_available_pages():
@@ -133,8 +124,6 @@ class DumpFiles(interfaces.plugins.PluginInterface):
         :param open_method: class for constructing output files
         :param file_obj: the FILE_OBJECT
         """
-        # Filtering by these types of devices prevents us from processing other types of devices that
-        # use the "File" object type, such as \Device\Tcp and \Device\NamedPipe.
         if file_obj.DeviceObject.DeviceType not in [
             FILE_DEVICE_DISK,
             FILE_DEVICE_NETWORK_FILE_SYSTEM,
@@ -145,24 +134,14 @@ class DumpFiles(interfaces.plugins.PluginInterface):
             )
             return None
 
-        # Depending on the type of object (DataSection, ImageSection, SharedCacheMap) we may need to
-        # read from the memory layer or the primary layer.
         memory_layer_name = context.layers[primary_layer_name].config["memory_layer"]
         memory_layer = context.layers[memory_layer_name]
         primary_layer = context.layers[primary_layer_name]
 
         obj_name = file_obj.file_name_with_device()
 
-        # This stores a list of tuples, describing what to dump and how to dump it.
-        # Ex: (
-        #     memory_object with get_available_pages() API (either CONTROL_AREA or SHARED_CACHE_MAP),
-        #     layer to read from,
-        #     file extension to apply,
-        #     )
         dump_parameters = list()
 
-        # The DataSectionObject and ImageSectionObject caches are handled in basically the same way.
-        # We carve these "pages" from the memory_layer.
         for member_name, extension in [
             ("DataSectionObject", "dat"),
             ("ImageSectionObject", "img"),
@@ -178,8 +157,6 @@ class DumpFiles(interfaces.plugins.PluginInterface):
                     f"{member_name} is unavailable for file {file_obj.vol.offset:#x}",
                 )
 
-        # The SharedCacheMap is handled differently than the caches above.
-        # We carve these "pages" from the primary_layer.
         try:
             scm_pointer = file_obj.SectionObjectPointer.SharedCacheMap
             shared_cache_map = scm_pointer.dereference().cast("_SHARED_CACHE_MAP")
@@ -209,7 +186,7 @@ class DumpFiles(interfaces.plugins.PluginInterface):
                 format_hints.Hex(file_obj.vol.offset),
                 ntpath.basename(
                     obj_name
-                ),  # temporary, so its easier to visualize output
+                ),
                 file_output,
             )
 
@@ -221,10 +198,6 @@ class DumpFiles(interfaces.plugins.PluginInterface):
             file_re = re.compile(self.config["filter"], flags)
 
         if procs:
-            # The handles plugin doesn't expose any staticmethod/classmethod, and it also requires stashing
-            # private variables, so we need an instance (for now, anyway). We _could_ call Handles._generator()
-            # to do some of the other work that is duplicated here, but then we'd need to parse the TreeGrid
-            # results instead of just dealing with them as direct objects here.
             type_map = handles.Handles.get_type_map(
                 context=self.context,
                 kernel_module_name=self.config["kernel"],
@@ -277,16 +250,11 @@ class DumpFiles(interfaces.plugins.PluginInterface):
                             f"Cannot extract file from _OBJECT_HEADER at {entry.vol.offset:#x}",
                         )
 
-                # Pull file objects from the VADs. This will produce DLLs and EXEs that are
-                # mapped into the process as images, but that the process doesn't have an
-                # explicit handle remaining open to those files on disk.
                 for vad in proc.get_vad_root().traverse():
                     try:
                         if vad.has_member("ControlArea"):
-                            # Windows xp and 2003
                             file_obj = vad.ControlArea.FilePointer.dereference()
                         elif vad.has_member("Subsection"):
-                            # Vista and beyond
                             file_obj = vad.Subsection.ControlArea.FilePointer.dereference().cast(
                                 "_FILE_OBJECT"
                             )
@@ -320,12 +288,10 @@ class DumpFiles(interfaces.plugins.PluginInterface):
         elif offsets:
             virtual_layer_name = kernel.layer_name
 
-            # FIXME - change this after standard access to physical layer
             physical_layer_name = self.context.layers[virtual_layer_name].config[
                 "memory_layer"
             ]
 
-            # Now process any offsets explicitly requested by the user.
             for offset, is_virtual in offsets:
                 try:
                     file_obj = self.context.object(
@@ -346,9 +312,7 @@ class DumpFiles(interfaces.plugins.PluginInterface):
                     )
 
     def run(self):
-        # a list of tuples (<int>, <bool>) where <int> is the address and <bool> is True for virtual.
         offsets = list()
-        # a list of processes matching the pid filter. all files for these process(es) will be dumped.
         procs = list()
 
         if self.config["filter"] and (

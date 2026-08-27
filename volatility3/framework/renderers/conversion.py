@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import contextlib
 import datetime
 import ipaddress
@@ -11,7 +8,6 @@ from typing import Union
 from volatility3.framework import interfaces, renderers
 
 
-# FIXME: Move wintime_to_datetime() and unixtime_to_datetime() out of renderers, possibly framework.objects.utility
 def wintime_to_datetime(
     wintime: int,
 ) -> Union[interfaces.renderers.BaseAbsentValue, datetime.datetime]:
@@ -21,9 +17,6 @@ def wintime_to_datetime(
     unix_time -= 11644473600
     try:
         return datetime.datetime.fromtimestamp(unix_time, datetime.timezone.utc)
-        # Windows sometimes throws OSErrors rather than ValueError/OverflowError when it can't convert a value
-        # Since Python 3.3, this should raise OverflowError instead of ValueError. However, it was observed
-        # that even in Python 3.7.17, ValueError is still being raised.
     except (ValueError, OverflowError, OSError):
         return renderers.UnparsableValue()
 
@@ -57,8 +50,6 @@ def unixtime_to_datetime(
     )
 
     if unixtime > 0:
-        # Since Python 3.3, this should raise OverflowError instead of ValueError. However, it was observed
-        # that even in Python 3.7.17, ValueError is still being raised. OSError is also raised on Linux
         with contextlib.suppress(ValueError, OverflowError, OSError):
             ret = datetime.datetime.fromtimestamp(unixtime, datetime.timezone.utc)
 
@@ -85,27 +76,6 @@ def round(addr: int, align: int, up: bool = False) -> int:
         return addr - (addr % align)
 
 
-# For vol3 devs:
-#
-# convert_ipv4 && convert_ipv6 are slightly modified versions of their
-# counterparts from vol2:
-#
-#     https://github.com/volatilityfoundation/volatility/blob/master/volatility/utils.py#L84
-#
-# Furthermore, vol2 used as overlay for ip addresses that made the conversion string based:
-#
-#     https://github.com/volatilityfoundation/volatility/blob/master/volatility/plugins/overlays/basic.py#L156
-#
-# by using struct.pack with the given format string on data that was then gathered through .v():
-#
-#     https://github.com/volatilityfoundation/volatility/blob/aa6b960c1077e447bda9d64df507ec02f8fcc958/volatility/obj.py#L439
-#
-# .v() for IP addresses would do obj_vm.read(), which returned a string, and struct.pack was called on it.
-#
-# This doesn't translate very well to vol3, since vol3 does have overlays so the plugins instead are retrieving the raw integers
-# from memory. That is why convert_ip4 takes a 32 bit integer as its input and convert_ipv6 takes an array of shorts.
-# This code has only been tested on Mac so far, but since the modified functions cleanly replace evaluation of data that used to
-# be done by the overlays that plugins for every OS used, then I don't expect issues when vol3 linux and windows plugins use them
 
 
 def convert_ipv4(ip_as_integer):
@@ -113,7 +83,6 @@ def convert_ipv4(ip_as_integer):
 
 
 def convert_ipv6(packed_ip):
-    # Replace a run of 0x00s with None
     return str(ipaddress.IPv6Address(struct.pack("<IIII", *packed_ip)))
 
 

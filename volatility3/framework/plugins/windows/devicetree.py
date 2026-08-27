@@ -1,6 +1,3 @@
-# This file is Copyright 2022 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 
@@ -95,7 +92,6 @@ class DeviceTree(interfaces.plugins.PluginInterface):
         ]
 
     def _generator(self) -> Iterator[Tuple]:
-        # Scan the Layer for drivers
         for driver in driverscan.DriverScan.scan_drivers(
             self.context,
             self.config["kernel"],
@@ -122,7 +118,6 @@ class DeviceTree(interfaces.plugins.PluginInterface):
                     ),
                 )
 
-                # Scan to get the device information of driver.
                 for device in driver.get_devices():
                     try:
                         device_name = device.get_device_name()
@@ -147,7 +142,6 @@ class DeviceTree(interfaces.plugins.PluginInterface):
                         ),
                     )
 
-                    # Scan to get the attached devices information of device.
                     for level, attached_device in enumerate(
                         device.get_attached_devices(), start=2
                     ):

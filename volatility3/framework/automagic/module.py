@@ -1,6 +1,3 @@
-# This file is Copyright 2022 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 from volatility3.framework import interfaces, constants, configuration
 
@@ -21,7 +18,6 @@ class KernelModule(interfaces.automagic.AutomagicInterface):
             config_path, requirement.name
         )
         if not isinstance(requirement, configuration.requirements.ModuleRequirement):
-            # Check subrequirements
             for req in requirement.requirements:
                 self(
                     context,
@@ -32,7 +28,6 @@ class KernelModule(interfaces.automagic.AutomagicInterface):
             return None
         if not requirement.unsatisfied(context, config_path):
             return None
-        # The requirement is unfulfilled and is a ModuleRequirement
 
         context.config[interfaces.configuration.path_join(new_config_path, "class")] = (
             "volatility3.framework.contexts.Module"
@@ -45,8 +40,6 @@ class KernelModule(interfaces.automagic.AutomagicInterface):
             ):
                 return None
 
-        # We now just have the offset requirement, but the layer requirement has been fulfilled.
-        # Unfortunately we don't know the layer name requirement's exact name
 
         for req in requirement.requirements:
             if isinstance(
@@ -62,5 +55,4 @@ class KernelModule(interfaces.automagic.AutomagicInterface):
                 offset = context.config[layer_kvo_config_path]
                 context.config[offset_config_path] = offset
 
-        # Now construct the module based on the sub-requirements
         requirement.construct(context, config_path)

@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 """Automagic modules allow the framework to populate configuration elements
 that a user has not provided.
 
@@ -63,7 +60,6 @@ def choose_automagic(
                 lowest_index = plugin_categories.index(os)
                 plugin_category = os
         except ValueError:
-            # The value wasn't found, try the next one
             pass
 
     if plugin_category not in constants.OS_CATEGORIES:
@@ -74,8 +70,6 @@ def choose_automagic(
     output = []
     for amagic in automagics:
         if plugin_category not in amagic.exclusion_list:
-            # Only include uncategorized automagic, or platform specific automagic
-            # (This allows user defined/uncategorized automagic to be included)
             output += [amagic]
     return output
 
@@ -119,9 +113,6 @@ def run(
     ) and not issubclass(configurable, interfaces.configuration.ConfigurableInterface):
         raise TypeError("Automagic operates on configurables only")
 
-    # TODO: Fix need for top level config element just because we're using a MultiRequirement to group the
-    # configurable's config requirements
-    # configurable_class: Type[interfaces.configuration.ConfigurableInterface]
     if isinstance(configurable, interfaces.configuration.ConfigurableInterface):
         configurable_class = configurable.__class__
     else:

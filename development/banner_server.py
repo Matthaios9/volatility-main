@@ -36,7 +36,6 @@ class BannerCacheGenerator:
             sub_path = banner_cache.os
             potentials = []
             for extension in constants.ISF_EXTENSIONS:
-                # Hopefully these will not be large lists, otherwise this might be slow
                 try:
                     for found in (
                         pathlib.Path(path)
@@ -46,7 +45,6 @@ class BannerCacheGenerator:
                     ):
                         potentials.append(found.as_uri())
                 except FileNotFoundError:
-                    # If there's no linux symbols, don't cry about it
                     pass
 
             new_banners = banner_cache.read_new_banners(
@@ -59,14 +57,12 @@ class BannerCacheGenerator:
             )
             result_banners = {}
             for new_banner in new_banners:
-                # Only accept file schemes
                 value = [
                     self.convert_url(url)
                     for url in new_banners[new_banner]
                     if urllib.parse.urlparse(url).scheme == "file"
                 ]
                 if value and new_banner:
-                    # Convert files into URLs
                     result_banners[str(base64.b64encode(new_banner), "latin-1")] = value
 
             json_output[banner_cache.os] = result_banners

@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import math
 import string
@@ -34,7 +31,6 @@ class LinuxKernelIntermedSymbols(intermed.IntermediateSymbolTable):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
 
-        # Set-up Linux specific types
         self.set_type_class("file", extensions.struct_file)
         self.set_type_class("list_head", extensions.list_head)
         self.set_type_class("hlist_head", extensions.hlist_head)
@@ -53,7 +49,6 @@ class LinuxKernelIntermedSymbols(intermed.IntermediateSymbolTable):
         self.set_type_class("address_space", extensions.address_space)
         self.set_type_class("page", extensions.page)
 
-        # Might not exist in the current symbols
         self.optional_set_type_class("module", extensions.module)
         self.optional_set_type_class("bpf_prog", extensions.bpf_prog)
         self.optional_set_type_class("bpf_prog_aux", extensions.bpf_prog_aux)
@@ -63,34 +58,26 @@ class LinuxKernelIntermedSymbols(intermed.IntermediateSymbolTable):
         self.optional_set_type_class("module_sect_attr", extensions.module_sect_attr)
         self.optional_set_type_class("bin_attribute", extensions.bin_attribute)
 
-        # kernels >= 4.18
         self.optional_set_type_class("timespec64", extensions.timespec64)
-        # kernels < 4.18. Reuses timespec64 obj extension, since both has the same members
         self.optional_set_type_class("timespec", extensions.timespec64)
 
-        # Mount
         self.set_type_class("vfsmount", extensions.vfsmount)
-        # Might not exist in older kernels or the current symbols
         self.optional_set_type_class("mount", extensions.mount)
         self.optional_set_type_class("mnt_namespace", extensions.mnt_namespace)
         self.optional_set_type_class("rb_root", extensions.rb_root)
 
-        # Network
-        # FIXME: Deprecate all of this once the framework hits version 3
         self.set_type_class("net", extensions.network.net)
         self.set_type_class("socket", extensions.network.socket)
         self.set_type_class("sock", extensions.network.sock)
         self.set_type_class("inet_sock", extensions.network.inet_sock)
         self.set_type_class("unix_sock", extensions.network.unix_sock)
 
-        # Might not exist in older kernels or the current symbols
         self.optional_set_type_class("netlink_sock", extensions.network.netlink_sock)
         self.optional_set_type_class("vsock_sock", extensions.network.vsock_sock)
         self.optional_set_type_class("packet_sock", extensions.network.packet_sock)
         self.optional_set_type_class("bt_sock", extensions.network.bt_sock)
         self.optional_set_type_class("xdp_sock", extensions.network.xdp_sock)
 
-        # Only found in 6.1+ kernels
         self.optional_set_type_class("maple_tree", extensions.maple_tree)
 
         self.optional_set_type_class("latch_tree_root", extensions.latch_tree_root)
@@ -168,7 +155,6 @@ class LinuxUtilities(interfaces.configuration.VersionableInterface):
         if isinstance(vfsmnt, objects.Pointer) and not (
             vfsmnt and vfsmnt.is_readable()
         ):
-            # vfsmnt can be the vfsmount object itself (>=3.3) or a vfsmount * (<3.3)
             return ""
 
         inode = dentry.d_inode
@@ -180,11 +166,9 @@ class LinuxUtilities(interfaces.configuration.VersionableInterface):
             and (dentry != rdentry or not vfsmnt.is_equal(rmnt))
         ):
             if dentry == vfsmnt.get_mnt_root() or dentry.is_root():
-                # Escaped?
                 if dentry != vfsmnt.get_mnt_root():
                     break
 
-                # Global root?
                 if not vfsmnt.has_parent():
                     break
 
@@ -196,8 +180,6 @@ class LinuxUtilities(interfaces.configuration.VersionableInterface):
             parent = dentry.d_parent
             dname = dentry.d_name.name_as_str()
 
-            # empty dentry names are most likely
-            # the result of smearing
             if not dname:
                 smeared = True
             path_reversed.append(dname.strip("/"))
@@ -205,9 +187,6 @@ class LinuxUtilities(interfaces.configuration.VersionableInterface):
 
         path = "/" + "/".join(reversed(path_reversed))
         if smeared:
-            # if there is smear the missing dname will be empty. e.g. if the normal
-            # path would be /foo/bar/baz, but bar is missing due to smear the results
-            # returned here will show /foo//baz. Note the // for the missing dname.
             return f"{LinuxUtilities.smear} {path}"
 
         if inode and inode.is_readable() and inode.is_valid() and inode.i_nlink == 0:
@@ -226,10 +205,6 @@ class LinuxUtilities(interfaces.configuration.VersionableInterface):
         Returns:
             str: Sock pipe pathname relative to the task's root directory.
         """
-        # FIXME: This function must be moved to the 'dentry' object extension
-        # Also, the scope of this function went beyond the sock pipe path, so we need to rename this.
-        # Once https://github.com/volatilityfoundation/volatility3/pull/1263 is merged, replace the
-        # dentry inode getters
 
         if not (filp and filp.is_readable()):
             return f"<invalid file pointer> {filp:x}"
@@ -273,24 +248,19 @@ class LinuxUtilities(interfaces.configuration.VersionableInterface):
                     pre_name = ""
 
             elif sym == "ns_dname":
-                # From Kernels 3.19
 
-                # In Kernels >= 6.9, see Linux kernel commit 1fa08aece42512be072351f482096d5796edf7ca
-                # ns_common->stashed change from 'atomic64_t' to 'dentry*'
                 try:
                     ns_common_type = kernel_module.get_type("ns_common")
                     stashed_template = ns_common_type.child_template("stashed")
                     stashed_type_full_name = stashed_template.vol.type_name
                     stashed_type_name = stashed_type_full_name.split(constants.BANG)[1]
                     if stashed_type_name == "atomic64_t":
-                        # 3.19 <= Kernels < 6.9
                         fsdata_ptr = dentry.d_fsdata
                         if not (fsdata_ptr and fsdata_ptr.is_readable()):
                             raise IndexError
 
                         ns_ops = fsdata_ptr.dereference().cast("proc_ns_operations")
                     else:
-                        # Kernels >= 6.9
                         private_ptr = inode.i_private
                         if not (private_ptr and private_ptr.is_readable()):
                             raise IndexError
@@ -324,7 +294,6 @@ class LinuxUtilities(interfaces.configuration.VersionableInterface):
             str: A file (or sock pipe) pathname relative to the task's root directory.
         """
 
-        # Memory smear protection: Check that both the file and dentry pointers are valid.
         try:
             dentry = filp.get_dentry()
             dentry.is_root()
@@ -336,7 +305,6 @@ class LinuxUtilities(interfaces.configuration.VersionableInterface):
 
         dname_is_valid = False
 
-        # TODO COMPARE THIS IN LSOF OUTPUT TO VOL2
         try:
             if (
                 dentry.d_op
@@ -373,7 +341,6 @@ class LinuxUtilities(interfaces.configuration.VersionableInterface):
         except exceptions.InvalidAddressException:
             return None
 
-        # corruption check
         if max_fds > 500000:
             return None
 
@@ -602,7 +569,6 @@ class LinuxUtilities(interfaces.configuration.VersionableInterface):
 class IDStorage(ABC):
     """Abstraction to support both XArray and RadixTree"""
 
-    # Dynamic values, these will be initialized later
     CHUNK_SHIFT = None
     CHUNK_SIZE = None
     CHUNK_MASK = None
@@ -616,12 +582,9 @@ class IDStorage(ABC):
         self.vmlinux_layer = self.vmlinux.context.layers[self.vmlinux.layer_name]
 
         self.pointer_size = self.vmlinux.get_type("pointer").size
-        # Dynamically work out the (XA_CHUNK|RADIX_TREE_MAP)_SHIFT values based on
-        # the node.slots[] array size
         node_type = self.vmlinux.get_type(self.node_type_name)
         slots_array_size = node_type.child_template("slots").count
 
-        # Calculate the LSB index - 1
         self.CHUNK_SHIFT = slots_array_size.bit_length() - 1
         self.CHUNK_SIZE = 1 << self.CHUNK_SHIFT
         self.CHUNK_MASK = self.CHUNK_SIZE - 1
@@ -765,7 +728,6 @@ class IDStorage(ABC):
         if not (nodep and nodep.is_readable()):
             return
 
-        # Keep the internal flag before untagging it
         is_internal = self.node_is_internal(nodep)
         if self.is_node_tagged(nodep):
             nodep = self.untag_node(nodep)
@@ -815,7 +777,6 @@ class XArray(IDStorage):
         return nodep & (~self.XARRAY_TAG_MASK)
 
     def is_valid_node(self, nodep) -> bool:
-        # It should have the tag mask clear
         return not self.is_node_tagged(nodep)
 
 
@@ -823,9 +784,8 @@ class RadixTree(IDStorage):
     RADIX_TREE_INTERNAL_NODE = 1
     RADIX_TREE_EXCEPTIONAL_ENTRY = 2
     RADIX_TREE_ENTRY_MASK = 3
-    RADIX_TREE_MAP_SHIFT = 6  # CONFIG_BASE_FULL
+    RADIX_TREE_MAP_SHIFT = 6
 
-    # Dynamic values. These will be initialized later
     RADIX_TREE_INDEX_BITS = None
     RADIX_TREE_MAX_PATH = None
     RADIX_TREE_HEIGHT_SHIFT = None
@@ -843,10 +803,6 @@ class RadixTree(IDStorage):
         self.RADIX_TREE_HEIGHT_MASK = (1 << self.RADIX_TREE_HEIGHT_SHIFT) - 1
 
         if not self.vmlinux.has_type("radix_tree_root"):
-            # In kernels 4.20, RADIX_TREE_INTERNAL_NODE flag took RADIX_TREE_EXCEPTIONAL_ENTRY's
-            # value. RADIX_TREE_EXCEPTIONAL_ENTRY was removed but that's managed in is_valid_node()
-            # Note that the Radix Tree is still in use for IDR, even after kernels 4.20 when XArray
-            # mostly replace it
             self.RADIX_TREE_INTERNAL_NODE = 2
 
     @property
@@ -860,22 +816,18 @@ class RadixTree(IDStorage):
     def get_tree_height(self, treep) -> int:
         with contextlib.suppress(exceptions.SymbolError):
             if self.vmlinux.get_type("radix_tree_root").has_member("height"):
-                # kernels < 4.7 d0891265bbc988dc91ed8580b38eb3dac128581b
                 radix_tree_root = self.vmlinux.object(
                     "radix_tree_root", offset=treep, absolute=True
                 )
                 return radix_tree_root.height
 
-        # kernels >= 4.7
         return 0
 
     @functools.cached_property
     def _max_height_array(self):
         if self.vmlinux.has_symbol("height_to_maxindex"):
-            # 2.6.24 26fb1589cb0aaec3a0b4418c54f30c1a2b1781f6 <= Kernels < 4.7 d0891265bbc988dc91ed8580b38eb3dac128581b
             return self.vmlinux.object_from_symbol("height_to_maxindex")
         elif self.vmlinux.has_symbol("height_to_maxnodes"):
-            # 4.8 c78c66d1ddfdbd2353f3fcfeba0268524537b096 <= kernels < 4.20 8cf2f98411e3a0865026a1061af637161b16d32b
             return self.vmlinux.object_from_symbol("height_to_maxnodes")
 
         return None
@@ -884,22 +836,17 @@ class RadixTree(IDStorage):
         """Return the maximum key which can be store into a radix tree with this height."""
 
         if self._max_height_array:
-            # 2.6.24 <= kernels <= 4.20 See _max_height_array()
             return self._max_height_array[height]
         else:
-            # Kernels >= 4.20
             return (self.CHUNK_SIZE << node.shift) - 1
 
     def get_node_height(self, nodep) -> int:
         node = self.nodep_to_node(nodep)
         if hasattr(node, "shift"):
-            # 4.7 <= Kernels < 4.20
             height = (node.shift // self.CHUNK_SHIFT) + 1
         elif hasattr(node, "path"):
-            # 3.15 <= Kernels < 4.7
             height = node.path & self.RADIX_TREE_HEIGHT_MASK
         elif hasattr(node, "height"):
-            # Kernels < 3.15
             height = node.height
         else:
             raise exceptions.VolatilityException("Cannot find radix-tree node height")
@@ -927,7 +874,6 @@ class RadixTree(IDStorage):
         return nodep & (~self.RADIX_TREE_ENTRY_MASK)
 
     def _is_exceptional_node(self, nodep) -> bool:
-        # In kernels 4.20, exceptional nodes were removed and internal entries took their bitmask
         return (
             self.vmlinux.has_type("radix_tree_root")
             and (nodep & self.RADIX_TREE_ENTRY_MASK)
@@ -992,10 +938,8 @@ class VMCoreInfo(interfaces.configuration.VersionableInterface):
     ) -> Optional[Dict[str, str]]:
         """Converts the input VMCoreInfo data buffer into a dictionary"""
 
-        # Ensure the whole buffer is printable
         printable_bytes_set = set(string.printable.encode())
         if not all(byte in printable_bytes_set for byte in vmcoreinfo_data):
-            # Abort, we are in the wrong place
             return None
 
         vmcoreinfo_dict = dict()
@@ -1017,7 +961,6 @@ class VMCoreInfo(interfaces.configuration.VersionableInterface):
         elif key == "PAGESIZE":
             return int(value, 0)
 
-        # Default, as string
         return value
 
     @classmethod
@@ -1047,7 +990,6 @@ class VMCoreInfo(interfaces.configuration.VersionableInterface):
         module = context.module(elf_table_name, layer_name, 0)
         layer = context.layers[layer_name]
 
-        # Both Elf32_Note and Elf64_Note are of the same size
         elf_note_size = context.symbol_space[elf_table_name].get_type("Elf64_Note").size
 
         for vmcoreinfo_offset in layer.scan(
@@ -1055,17 +997,14 @@ class VMCoreInfo(interfaces.configuration.VersionableInterface):
             context=context,
             progress_callback=progress_callback,
         ):
-            # vmcoreinfo_note kernels >= 2.6.24 fd59d231f81cb02870b9cf15f456a897f3669b4e
             vmcoreinfo_elf_note_offset = vmcoreinfo_offset - elf_note_size
 
-            # Elf32_Note and Elf64_Note are identical, so either can be used interchangeably here
             elf_note = module.object(
                 object_type="Elf64_Note",
                 offset=vmcoreinfo_elf_note_offset,
                 absolute=True,
             )
 
-            # Ensure that we are within an ELF note
             if (
                 elf_note.n_namesz != len(linux_constants.VMCOREINFO_MAGIC)
                 or elf_note.n_type != 0
@@ -1077,15 +1016,12 @@ class VMCoreInfo(interfaces.configuration.VersionableInterface):
                 linux_constants.VMCOREINFO_MAGIC_ALIGNED
             )
 
-            # Also, confirm this with the first tag, which has consistently been OSRELEASE
             vmcoreinfo_data = layer.read(vmcoreinfo_data_offset, elf_note.n_descsz)
             if not vmcoreinfo_data.startswith(linux_constants.OSRELEASE_TAG):
                 continue
 
             table = cls._vmcoreinfo_data_to_dict(vmcoreinfo_data)
             if not table:
-                # Wrong VMCoreInfo note offset, keep trying
                 continue
 
-            # A valid VMCoreInfo ELF note exists at 'vmcoreinfo_elf_note_offset'
             yield vmcoreinfo_elf_note_offset, table

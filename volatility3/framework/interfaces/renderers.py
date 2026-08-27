@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 """All plugins output a TreeGrid object which must then be rendered (either by a
 GUI, or as text output, html output or in some other form.
 
@@ -85,7 +82,6 @@ class Renderer(metaclass=ABCMeta):
 
     def __init__(self, options: Optional[List[RenderOption]] = None) -> None:
         """Accepts an options object to configure the renderers."""
-        # FIXME: Once the config option objects are in place, put the _type_check in place
 
     @abstractmethod
     def get_render_options(self) -> List[RenderOption]:
@@ -172,8 +168,6 @@ class Disassembly(BasicType):
         return str(self.data)
 
 
-# We don't class these off a shared base, because the BaseTypes must only
-# contain the types that the validator will accept (which would not include the base)
 
 _Type = TypeVar("_Type")
 BaseTypes = Union[
@@ -202,7 +196,6 @@ class TreeGrid(metaclass=ABCMeta):
     and to create cycles.
     """
 
-    # TODO: Figure out why this isn't just BaseTypes (which includes AbsentValues'
     base_types: ClassVar[Tuple] = (int, str, float, bytes, datetime.datetime, BasicType)
 
     def __init__(

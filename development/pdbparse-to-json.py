@@ -126,7 +126,6 @@ class PDBConvertor:
     ) -> Dict[str, Union[str, Dict[str, str]]]:
         base_type = ctype_pointer.replace("32P", "").replace("64P", "")
         if base_type == ctype_pointer:
-            # We raise a KeyError, because we've been asked about a type that isn't a pointer
             raise KeyError
         self._seen_ctypes.add(base_type)
         return {
@@ -204,8 +203,6 @@ class PDBConvertor:
             sects = self._pdb.STREAM_SECT_HDR_ORIG.sections
             omap = self._pdb.STREAM_OMAP_FROM_SRC
         except AttributeError:
-            # In this case there is no OMAP, so we use the given section
-            # headers and use the identity function for omap.remap
             sects = self._pdb.STREAM_SECT_HDR.sections
             omap = None
 

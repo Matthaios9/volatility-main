@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 """A module for scanning translation layers looking for Windows PDB records
 from loaded PE files.
 
@@ -90,9 +87,6 @@ class KernelPDBScanner(interfaces.automagic.AutomagicInterface):
         )
         results: List[str] = []
         if isinstance(requirement, requirements.TranslationLayerRequirement):
-            # Check for symbols in this layer
-            # FIXME: optionally allow a full (slow) scan
-            # FIXME: Determine the physical layer no matter the virtual layer
             virtual_layer_name = context.config.get(sub_config_path, None)
             layer_name = context.config.get(
                 interfaces.configuration.path_join(sub_config_path, "memory_layer"),
@@ -126,10 +120,7 @@ class KernelPDBScanner(interfaces.automagic.AutomagicInterface):
             progress_callback: Means of providing the user with feedback during long processes
         """
         for sub_config_path, requirement in self._symbol_requirements:
-            # TODO: Potentially think about multiple symbol requirements in both the same and different levels of the requirement tree
-            # TODO: Consider whether a single found kernel can fulfill multiple requirements
             if valid_kernel:
-                # TODO: Check that the symbols for this kernel will fulfill the requirement
                 virtual_layer, _kvo, kernel = valid_kernel
                 if not isinstance(kernel["pdb_name"], str) or not isinstance(
                     kernel["GUID"], str
@@ -162,7 +153,6 @@ class KernelPDBScanner(interfaces.automagic.AutomagicInterface):
             valid_kernel: List of valid kernels and offsets
         """
         if valid_kernel:
-            # Set the virtual offset under the TranslationLayer it applies to
             virtual_layer, kvo, kernel = valid_kernel
             if kvo is not None:
                 kvo_path = interfaces.configuration.path_join(
@@ -185,9 +175,7 @@ class KernelPDBScanner(interfaces.automagic.AutomagicInterface):
         def test_virtual_kernel(
             physical_layer_name, virtual_layer_name: str, kernel: Dict[str, Any]
         ) -> Optional[ValidKernelType]:
-            # It seems the kernel is loaded at a fixed mapping (presumably because the memory manager hasn't started yet)
             if kernel["mz_offset"] is None or not isinstance(kernel["mz_offset"], int):
-                # Rule out kernels that couldn't find a suitable MZ header
                 return None
             return (virtual_layer_name, kernel["mz_offset"], kernel)
 
@@ -212,9 +200,7 @@ class KernelPDBScanner(interfaces.automagic.AutomagicInterface):
         def test_physical_kernel(
             physical_layer_name: str, virtual_layer_name: str, kernel: Dict[str, Any]
         ) -> Optional[ValidKernelType]:
-            # It seems the kernel is loaded at a fixed mapping (presumably because the memory manager hasn't started yet)
             if kernel["mz_offset"] is None or not isinstance(kernel["mz_offset"], int):
-                # Rule out kernels that couldn't find a suitable MZ header
                 return None
             if vlayer.bits_per_register == 64:
                 kvo = kernel["mz_offset"] + (
@@ -253,7 +239,6 @@ class KernelPDBScanner(interfaces.automagic.AutomagicInterface):
         physical: bool = True,
         progress_callback: constants.ProgressCallback = None,
     ) -> Optional[ValidKernelType]:
-        # TODO: Verify this is a windows image
         valid_kernel = None
         virtual_layer_name = vlayer.name
         physical_layer_name = self.get_physical_layer_name(context, vlayer)
@@ -268,7 +253,6 @@ class KernelPDBScanner(interfaces.automagic.AutomagicInterface):
             and not physical
             and context.layers[layer_to_scan].metadata.architecture in ["Intel64"]
         ):
-            # TODO: change this value accordingly when 5-Level paging is supported.
             start_scan_address = 0x1F0 << 39
 
         kernel_pdb_names = [
@@ -307,17 +291,13 @@ class KernelPDBScanner(interfaces.automagic.AutomagicInterface):
             "Kernel base determination - searching layer module list structure"
         )
         valid_kernel: Optional[ValidKernelType] = None
-        # If we're here, chances are high we're in a Win10 x64 image with kernel base randomization
         physical_layer_name = self.get_physical_layer_name(context, vlayer)
         physical_layer = context.layers[physical_layer_name]
-        # TODO:  On older windows, this might be \WINDOWS\system32\nt rather than \SystemRoot\system32\nt
         results = physical_layer.scan(
             context, scanners.BytesScanner(pattern), progress_callback=progress_callback
         )
         seen: Set[int] = set()
-        # Because this will launch a scan of the virtual layer, we want to be careful
         for result in results:
-            # TODO: Identify the specific structure we're finding and document this a bit better
             pointer = context.object(
                 "pdbscan!unsigned long long",
                 offset=(result + result_offset),
@@ -366,7 +346,6 @@ class KernelPDBScanner(interfaces.automagic.AutomagicInterface):
         progress_callback: constants.ProgressCallback = None,
     ) -> Optional[ValidKernelType]:
         """Scans a virtual address."""
-        # Scan a few megs of the virtual space at the location to see if they're potential kernels
 
         valid_kernel: Optional[ValidKernelType] = None
         kernel_pdb_names = [
@@ -398,15 +377,12 @@ class KernelPDBScanner(interfaces.automagic.AutomagicInterface):
         vlayer: layers.intel.Intel,
         progress_callback: constants.ProgressCallback = None,
     ) -> Optional[ValidKernelType]:
-        # This method is only valid for x64 systems
         if not isinstance(vlayer, intel.Intel32e):
             return None
         kernel_hint = 0
         kernel_base = 0
         physical_layer = context.layers.get("memory_layer")
 
-        # Try locating kernel base via x64 Low Stub in lower 1MB starting from second page (4KB)
-        # If "Discard Low Memory" setting is disabled in BIOS, the Low Stub may be at the third/fourth or further pages
         for offset in range(0x1000, 0x100000, 0x1000):
             try:
                 jmp_and_completion_values = int.from_bytes(
@@ -424,9 +400,6 @@ class KernelPDBScanner(interfaces.automagic.AutomagicInterface):
                     "little",
                 )
 
-                # Compare previously observed valid page table address that's stored in vlayer._initial_entry
-                # with PROCESSOR_START_BLOCK->ProcessorState->SpecialRegisters->Cr3
-                # which was observed to be an invalid page address, so add 1 (to make it valid too)
                 if (cr3_value + 1) != vlayer._initial_entry:
                     continue
                 potential_kernel_hint = int.from_bytes(
@@ -446,7 +419,6 @@ class KernelPDBScanner(interfaces.automagic.AutomagicInterface):
                 continue
 
         if kernel_base:
-            # Scanning 32mb in 2mb chunks for the 'ntoskrnl' base address
             while (kernel_base + 0x2000000) > kernel_hint:
                 for i in range(0, 0x200000, 0x1000):
                     valid_kernel = self.check_kernel_offset(
@@ -457,7 +429,6 @@ class KernelPDBScanner(interfaces.automagic.AutomagicInterface):
                 kernel_base -= 0x200000
         return None
 
-    # List of methods to be run, in order, to determine the valid kernels
     methods = [
         method_low_stub_offset,
         method_kdbg_offset,
@@ -512,7 +483,6 @@ class KernelPDBScanner(interfaces.automagic.AutomagicInterface):
                 context.symbol_space.append(
                     native.NativeTable("pdbscan", native.std_ctypes)
                 )
-            # TODO: check if this is a windows symbol requirement, otherwise ignore it
             self._symbol_requirements = self.find_requirements(
                 context, config_path, requirement, requirements.SymbolTableRequirement
             )

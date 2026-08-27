@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import contextlib
 import enum
 import logging
@@ -120,7 +117,6 @@ class CM_KEY_BODY(objects.StructType):
         """Win10 14393 introduced an extra path element that it skips over by
         checking for Flags that contain KEY_HIVE_ENTRY."""
 
-        # _CM_KEY_BODY.Trans introduced in Win10 14393
         if (
             hasattr(self, "Trans")
             and RegKeyFlags.KEY_HIVE_ENTRY & kcb_flags == RegKeyFlags.KEY_HIVE_ENTRY
@@ -186,7 +182,6 @@ class CM_KEY_NODE(objects.StructType):
         if not isinstance(hive, registry.RegistryHive):
             raise TypeError("CM_KEY_NODE was not instantiated on a RegistryHive layer")
         for index in range(2):
-            # Use get_cell because it should *always* be a KeyIndex
             subkey_node = hive.get_cell(self.SubKeyLists[index]).u.KeyIndex
             yield from self._get_subkeys_recursive(hive, subkey_node)
 
@@ -194,9 +189,6 @@ class CM_KEY_NODE(objects.StructType):
         self, hive: "registry.RegistryHive", node: interfaces.objects.ObjectInterface
     ) -> Iterator["CM_KEY_NODE"]:
         """Recursively descend a node returning subkeys."""
-        # The keylist appears to include 4 bytes of key name after each value
-        # We can either double the list and only use the even items, or
-        # We could change the array type to a struct with both parts
         try:
             signature = node.cast("string", max_length=2, encoding="latin-1")
         except (
@@ -284,10 +276,7 @@ class CM_KEY_NODE(objects.StructType):
         reg = self._context.layers[self.vol.layer_name]
         if not isinstance(reg, registry.RegistryHive):
             raise TypeError("Key was not instantiated on a RegistryHive layer")
-        # Using the offset adds a significant delay (since it cannot be cached easily)
-        # if self.vol.offset == reg.get_node(reg.root_cell_offset).vol.offset:
         if self.vol.offset == reg.root_cell_offset + 4:
-            # return the last part of the hive name for the root entry
             return reg.get_name().split("\\")[-1]
         return reg.get_node(self.Parent).get_key_path() + "\\" + self.get_name()
 
@@ -316,17 +305,13 @@ class CM_KEY_VALUE(objects.StructType):
         Raises ValueError if the data cannot be read
         Raises TypeError if the class was not instantiated on a RegistryHive layer
         """
-        # Determine if the data is stored inline
         datalen = self.DataLength
         data = b""
-        # Check if the data is stored inline
         layer = self._context.layers[self.vol.layer_name]
         if not isinstance(layer, registry.RegistryHive):
             raise TypeError("Key value was not instantiated on a RegistryHive layer")
 
-        # If the high-bit is set
         if datalen & 0x80000000:
-            # Remove the high bit
             datalen = datalen & 0x7FFFFFFF
             if 0 > datalen or datalen > 4:
                 raise ValueError(
@@ -335,12 +320,8 @@ class CM_KEY_VALUE(objects.StructType):
             else:
                 data = layer.read(self.Data.vol.offset, datalen)
         elif layer.hive.Version == 5 and datalen > 0x4000:
-            # We're bigdata
             big_data = layer.get_node(self.Data).cast("_CM_BIG_DATA")
-            # Oddly, we get a list of addresses, at which are addresses, which then point to data blocks
             for i in range(big_data.Count):
-                # The value 4 should actually be unsigned-int.size, but since it's a file format that shouldn't change
-                # the direct value 4 can be used instead
                 block_offset = layer.get_cell(big_data.List + (i * 4)).cast(
                     "unsigned int"
                 )
@@ -363,8 +344,6 @@ class CM_KEY_VALUE(objects.StructType):
                         )
                     datalen -= amount
         else:
-            # Suspect Data actually points to a Cell,
-            # but the length at the start could be negative so just adding 4 to jump past it
             try:
                 data = layer.read(self.Data + 4, datalen)
             except (exceptions.InvalidAddressException, registry.RegistryException):
@@ -408,6 +387,5 @@ class CM_KEY_VALUE(objects.StructType):
         if self.get_type() == RegValueTypes.REG_NONE:
             return b""
 
-        # Fall back if it's something weird
         vollog.debug(f"Unknown registry value type encountered: {self.Type}")
         return data

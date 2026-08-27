@@ -1,6 +1,3 @@
-# This file is Copyright 2024 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 from typing import List, Iterable
@@ -49,7 +46,6 @@ class PIDHashTable(plugins.PluginInterface):
     def _get_pidtype_pid(self):
         vmlinux = self.context.modules[self.config["kernel"]]
 
-        # The pid_type enumeration is present since 2.5.37, just in case
         pid_type_enum = vmlinux.get_enumeration("pid_type")
         if not pid_type_enum:
             vollog.error("Cannot find pid_type enum. Unsupported kernel")
@@ -60,7 +56,6 @@ class PIDHashTable(plugins.PluginInterface):
             vollog.error("Cannot find PIDTYPE_PID. Unsupported kernel")
             return None
 
-        # Typically PIDTYPE_PID = 0
         return pidtype_pid
 
     def _get_pidhash_array(self):
@@ -72,7 +67,6 @@ class PIDHashTable(plugins.PluginInterface):
         array_type_name = vmlinux.symbol_table_name + constants.BANG + "array"
 
         pidhash_ptr = vmlinux.object_from_symbol("pid_hash")
-        # pidhash is an array of hlist_heads
         pidhash = self._context.object(
             array_type_name,
             offset=pidhash_ptr,
@@ -103,16 +97,13 @@ class PIDHashTable(plugins.PluginInterface):
     def _get_upids(self):
         vmlinux = self.context.modules[self.config["kernel"]]
 
-        # 2.6.24 <= kernels < 4.15
         pidhash = self._get_pidhash_array()
 
         seen_upids = set()
         for hlist in pidhash:
-            # each entry in the hlist is a upid which is wrapped in a pid
             ent = hlist.first
 
             while ent and ent.is_readable():
-                # upid->pid_chain exists 2.6.24 <= kernel < 4.15
                 upid = linux.LinuxUtilities.container_of(
                     ent.vol.offset, "upid", "pid_chain", vmlinux
                 )
@@ -129,7 +120,6 @@ class PIDHashTable(plugins.PluginInterface):
     def _pid_hash_implementation(self):
         vmlinux = self.context.modules[self.config["kernel"]]
 
-        # 2.6.24 <= kernels < 4.15
         task_pids_off = vmlinux.get_type("task_struct").relative_child_offset("pids")
         pidtype_pid = self._get_pidtype_pid()
 
@@ -151,7 +141,6 @@ class PIDHashTable(plugins.PluginInterface):
     def _task_for_radix_pid_node(self, nodep):
         vmlinux = self.context.modules[self.config["kernel"]]
 
-        # kernels >= 4.15
         pid = vmlinux.object("pid", offset=nodep, absolute=True)
         pidtype_pid = self._get_pidtype_pid()
 
@@ -176,7 +165,6 @@ class PIDHashTable(plugins.PluginInterface):
     def _pid_namespace_idr(self):
         vmlinux = self.context.modules[self.config["kernel"]]
 
-        # kernels >= 4.15
         ns_addr = vmlinux.get_symbol("init_pid_ns").address
         ns = vmlinux.object("pid_namespace", offset=ns_addr)
 
@@ -190,26 +178,23 @@ class PIDHashTable(plugins.PluginInterface):
 
         pid_hash = vmlinux.has_symbol("pid_hash") and vmlinux.has_symbol(
             "pidhash_shift"
-        )  # 2.5.55 <= kernels < 4.15
+        )
 
         has_pid_numbers = vmlinux.has_type("pid") and vmlinux.get_type(
             "pid"
-        ).has_member("numbers")  # kernels >= 2.6.24
+        ).has_member("numbers")
 
         has_pid_chain = vmlinux.has_type("upid") and vmlinux.get_type(
             "upid"
-        ).has_member("pid_chain")  # 2.6.24 <= kernels < 4.15
+        ).has_member("pid_chain")
 
-        # kernels >= 4.15
         pid_idr = vmlinux.has_type("pid_namespace") and vmlinux.get_type(
             "pid_namespace"
         ).has_member("idr")
 
         if pid_idr:
-            # kernels >= 4.15
             return self._pid_namespace_idr
         elif pid_hash and has_pid_numbers and has_pid_numbers and has_pid_chain:
-            # 2.6.24 <= kernels < 4.15
             return self._pid_hash_implementation
 
         return None

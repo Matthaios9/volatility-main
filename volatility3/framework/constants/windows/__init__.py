@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 """Volatility 3 Windows Constants.
 
 Windows-specific values that aren't found in debug symbols
@@ -17,16 +14,12 @@ responsible for transitioning from Real Mode(16 bit) to Protected Mode(32 bit) a
 Contains offsets to fields and structures within the undocumented structure _PROCESSOR_START_BLOCK.
 Here's a reference: https://github.com/mic101/windows/blob/master/WRK-v1.2/base/ntos/inc/amd64.h#L3334
 """
-# Expected signature for validation, constructed from:
-# PROCESSOR_START_BLOCK->Jmp->OpCode | PROCESSOR_START_BLOCK->Jmp->Offset | PROCESSOR_START_BLOCK->CompletionFlag
 JMP_AND_COMPLETION_SIGNATURE = 0x00000001000600E9
 
-# Address of LmTarget (Long Mode target)
 PROCESSOR_START_BLOCK_LM_TARGET_OFFSET = (
-    0x70  # PROCESSOR_START_BLOCK->LmTarget, PVOID 8 bytes
+    0x70
 )
 
-# CR3 register within structures describing initial processor state to be started
-PROCESSOR_START_BLOCK_CR3_OFFSET = 0xA0  # PROCESSOR_START_BLOCK->ProcessorState->SpecialRegisters->Cr3, ULONG64 8 bytes
+PROCESSOR_START_BLOCK_CR3_OFFSET = 0xA0
 
 MAX_PID = 0xFFFFFFFC

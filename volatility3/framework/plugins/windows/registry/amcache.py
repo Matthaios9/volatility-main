@@ -1,6 +1,3 @@
-# This file is Copyright 2024 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import dataclasses
 import datetime
@@ -19,10 +16,6 @@ from volatility3.plugins.windows.registry import hivelist
 
 vollog = logging.getLogger(__name__)
 
-#######################################################################
-# More information about the following enums can be found in the report
-# 'Analysis of the AmCache` by Blanche Lagny, 2019
-#######################################################################
 
 
 class Win8FileValName(enum.Enum):
@@ -38,12 +31,12 @@ class Win8FileValName(enum.Enum):
     Size = "6"
     SizeOfImage = "7"
     PEHeaderChecksum = "9"
-    LastModTime = "11"  # REG_QWORD FILETIME
-    CreateTime = "12"  # REG_QWORD FILETIME
+    LastModTime = "11"
+    CreateTime = "12"
     Path = "15"
-    LastModTime2 = "17"  # REG_QWORD FILETIME
+    LastModTime2 = "17"
     Version = "d"
-    CompileTime = "f"  # REG_QWORD UNIX EPOCH
+    CompileTime = "f"
 
 
 class Win8ProgramValName(enum.Enum):
@@ -219,12 +212,10 @@ class Amcache(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
 
     _required_framework_version = (2, 0, 0)
 
-    # 2.0.0 - changed the signature of get_amcache_hive
     _version = (2, 0, 0)
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
-        # Since we're calling the plugin, make sure we have the plugin's requirements
         return [
             requirements.ModuleRequirement(
                 name="kernel",
@@ -431,7 +422,7 @@ class Amcache(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
                 program_key.LastWriteTime.QuadPart
             )
 
-            product: str = name if isinstance(name, str) else "UNKNOWN"  # type: ignore
+            product: str = name if isinstance(name, str) else "UNKNOWN"
 
             yield (
                 program_id.strip().strip("\u0000"),
@@ -519,8 +510,6 @@ class Amcache(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
                 if value.get_name() in wanted_values
             }
 
-            # Depending on the Windows version, the key name will be either the name
-            # of the driver, or its SHA1 hash.
             if "/" in str(binary_key.get_name()):
                 driver_name = str(binary_key.get_name())
                 sha1_hash = _get_string_value(values, val_enum.DriverId.name)
@@ -561,8 +550,6 @@ class Amcache(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
             for item in entry_gen:
                 yield indent, item
 
-        # Building the dictionary ahead of time is much better for performance
-        # vs looking up each service's DLL individually.
         amcache = self.get_amcache_hive(
             self.context, self.config_path, self.config["kernel"]
         )
@@ -572,11 +559,10 @@ class Amcache(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
         try:
             yield from indented(
                 self.parse_driver_binary_key(
-                    amcache.get_key("Root\\InventoryDriverBinary")  # type: ignore
+                    amcache.get_key("Root\\InventoryDriverBinary")
                 )
             )
         except (KeyError, registry.RegistryException):
-            # Registry key not found
             pass
 
         try:
@@ -584,7 +570,7 @@ class Amcache(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
                 program_id: entry
                 for program_id, entry in self.parse_programs_key(
                     amcache.get_key("Root\\Programs")
-                )  # type: ignore
+                )
             }
         except (KeyError, registry.RegistryException):
             programs = {}
@@ -592,7 +578,7 @@ class Amcache(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
         try:
             files = sorted(
                 list(
-                    self.parse_file_key(amcache.get_key("Root\\File")),  # type: ignore
+                    self.parse_file_key(amcache.get_key("Root\\File")),
                 ),
                 key=_entry_sort_key,
             )
@@ -611,7 +597,6 @@ class Amcache(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
 
                     files_indent = 1
                 except KeyError:
-                    # No parent program for this file entry
                     pass
             for _, entry in file_entries:
                 yield files_indent, entry
@@ -622,7 +607,7 @@ class Amcache(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
         try:
             programs: Dict[str, _AmcacheEntry] = dict(
                 self.parse_inventory_app_key(
-                    amcache.get_key("Root\\InventoryApplication")  # type: ignore
+                    amcache.get_key("Root\\InventoryApplication")
                 )
             )
         except (KeyError, registry.RegistryException):
@@ -634,7 +619,6 @@ class Amcache(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
                     self.parse_inventory_app_file_key(
                         amcache.get_key("Root\\InventoryApplicationFile")
                     ),
-                    # type: ignore
                 ),
                 key=_entry_sort_key,
             )
@@ -653,7 +637,6 @@ class Amcache(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
                     yield (0, program_entry)
                     files_indent = 1
                 except KeyError:
-                    # No parent program for this file entry
                     pass
 
             for _, entry in file_entries:

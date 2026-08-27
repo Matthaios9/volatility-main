@@ -1,6 +1,3 @@
-# This file is Copyright 2020 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 import os
@@ -25,7 +22,6 @@ class BigPools(interfaces.plugins.PluginInterface):
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
-        # Since we're calling the plugin, make sure we have the plugin's requirements
         return [
             requirements.ModuleRequirement(
                 name="kernel",
@@ -79,7 +75,6 @@ class BigPools(interfaces.plugins.PluginInterface):
         try:
             big_page_table_type = ntkrnlmp.get_type("_POOL_TRACKER_BIG_PAGES")
         except exceptions.SymbolError:
-            # We have to manually load a symbol table
             is_vista_or_later = versions.is_vista_or_later(
                 context, ntkrnlmp.symbol_table_name
             )
@@ -127,7 +122,7 @@ class BigPools(interfaces.plugins.PluginInterface):
                 ):
                     yield big_pool
 
-    def _generator(self) -> Iterator[Tuple[int, Tuple[int, str]]]:  # , str, int]]]:
+    def _generator(self) -> Iterator[Tuple[int, Tuple[int, str]]]:
         if self.config.get("tags"):
             tags = [tag for tag in self.config["tags"].split(",")]
         else:

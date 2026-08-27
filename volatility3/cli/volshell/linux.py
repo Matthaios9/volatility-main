@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 from typing import Any, List, Optional, Tuple, Union
 from enum import Enum
@@ -11,7 +8,6 @@ from volatility3.framework.configuration import requirements
 from volatility3.plugins.linux import pslist
 
 
-# Could import the enum from psscan.py to avoid code duplication
 class DescExitStateEnum(Enum):
     """Enum for linux task exit_state as defined in include/linux/sched.h"""
 
@@ -123,7 +119,6 @@ class Volshell(generic.Volshell):
 
     def list_tasks(self):
         """Returns a list of task objects from the primary layer"""
-        # We always use the main kernel memory and associated symbols
         return list(pslist.PsList.list_tasks(self.context, self.current_kernel_name))
 
     def construct_locals(self) -> List[Tuple[List[str], Any]]:

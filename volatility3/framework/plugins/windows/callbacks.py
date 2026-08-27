@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import contextlib
 import logging
@@ -300,11 +297,9 @@ class Callbacks(interfaces.plugins.PluginInterface):
             )
 
             if driver:
-                # Instantiate an object header for the driver name
                 header = driver.get_object_header()
                 try:
                     if header.get_object_type(type_map) == "Driver":
-                        # Grab the object name
                         details = header.NameInfo.Name.String
                     else:
                         details = renderers.NotApplicableValue()
@@ -692,7 +687,6 @@ class Callbacks(interfaces.plugins.PluginInterface):
                     for module_name, symbol_generator in module_symbols:
                         symbols_found = False
 
-                        # we might have multiple symbols pointing to the same location
                         for symbol in symbol_generator:
                             symbols_found = True
                             yield (
@@ -706,7 +700,6 @@ class Callbacks(interfaces.plugins.PluginInterface):
                                 ),
                             )
 
-                        # no symbols, but we at least can report the module name
                         if not symbols_found:
                             yield (
                                 0,
@@ -719,7 +712,6 @@ class Callbacks(interfaces.plugins.PluginInterface):
                                 ),
                             )
                 else:
-                    # no module was found at the absolute location
                     yield (
                         0,
                         (

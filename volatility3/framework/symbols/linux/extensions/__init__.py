@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import abc
 import collections.abc
@@ -32,7 +29,6 @@ from volatility3.framework.symbols.linux.extensions import elf
 
 vollog = logging.getLogger(__name__)
 
-# Keep these in a basic module, to prevent import cycles when symbol providers require them
 
 
 class module(generic.GenericIntelProcess):
@@ -43,7 +39,6 @@ class module(generic.GenericIntelProcess):
         module memory section sizes.
         """
         layer = self._context.layers[self.vol.layer_name]
-        # Make sure the entire module content is readable
         if not layer.is_valid(self.vol.offset, self.vol.size):
             return False
 
@@ -70,9 +65,6 @@ class module(generic.GenericIntelProcess):
     @functools.cached_property
     def mod_mem_type(self) -> Dict:
         """Return the mod_mem_type enum choices if available or an empty dict if not"""
-        # mod_mem_type and module_memory were added in kernel 6.4 which replaces
-        # module_layout for storing the information around core_layout etc.
-        # see commit ac3b43283923440900b4f36ca5f9f0b1ca43b70e for more information
         symbol_table_name = self.get_symbol_table_name()
         mod_mem_type_symname = symbol_table_name + constants.BANG + "mod_mem_type"
         symbol_space = self._context.symbol_space
@@ -105,7 +97,7 @@ class module(generic.GenericIntelProcess):
         return self._get_mem_type(mod_mem_type_name).base
 
     def get_module_base(self) -> int:
-        if self.has_member("mem"):  # kernels 6.4+
+        if self.has_member("mem"):
             return self._get_mem_base("MOD_TEXT")
         elif self.has_member("core_layout"):
             return self.core_layout.base
@@ -115,7 +107,7 @@ class module(generic.GenericIntelProcess):
         raise AttributeError("Unable to get module base")
 
     def get_init_size(self) -> int:
-        if self.has_member("mem"):  # kernels 6.4+
+        if self.has_member("mem"):
             return (
                 self._get_mem_size("MOD_INIT_TEXT")
                 + self._get_mem_size("MOD_INIT_DATA")
@@ -129,7 +121,7 @@ class module(generic.GenericIntelProcess):
         raise AttributeError("Unable to determine .init section size of module")
 
     def get_core_size(self) -> int:
-        if self.has_member("mem"):  # kernels 6.4+
+        if self.has_member("mem"):
             return (
                 self._get_mem_size("MOD_TEXT")
                 + self._get_mem_size("MOD_DATA")
@@ -144,7 +136,7 @@ class module(generic.GenericIntelProcess):
         raise AttributeError("Unable to determine core size of module")
 
     def get_core_text_size(self) -> int:
-        if self.has_member("mem"):  # kernels 6.4+
+        if self.has_member("mem"):
             return self._get_mem_size("MOD_TEXT")
         elif self.has_member("core_layout"):
             return self.core_layout.text_size
@@ -154,7 +146,7 @@ class module(generic.GenericIntelProcess):
         raise AttributeError("Unable to determine core text size of module")
 
     def get_module_core(self) -> objects.Pointer:
-        if self.has_member("mem"):  # kernels 6.4+
+        if self.has_member("mem"):
             return self._get_mem_base("MOD_TEXT")
         elif self.has_member("core_layout"):
             return self.core_layout.base
@@ -163,7 +155,7 @@ class module(generic.GenericIntelProcess):
         raise AttributeError("Unable to get module core")
 
     def get_module_init(self) -> objects.Pointer:
-        if self.has_member("mem"):  # kernels 6.4+
+        if self.has_member("mem"):
             return self._get_mem_base("MOD_INIT_TEXT")
         elif self.has_member("init_layout"):
             return self.init_layout.base
@@ -200,13 +192,6 @@ class module(generic.GenericIntelProcess):
             )
             return 0
 
-        # We chose 100 as an arbitrary guard value to prevent
-        # looping forever in extreme cases, and because 100 is not expected
-        # to be a valid number of sections. If that still happens,
-        # Vol3 module processing will indicate that it is missing information
-        # with the following message:
-        # "Unable to reconstruct the ELF for module struct at"
-        # See PR #1773 for more information.
         bin_attrs_list = utility.dynamically_sized_array_of_pointers(
             context=self._context,
             array=arr_offset_ptr.dereference(),
@@ -217,7 +202,6 @@ class module(generic.GenericIntelProcess):
 
     @functools.cached_property
     def number_of_sections(self) -> int:
-        # Dropped in 6.14-rc1: d8959b947a8dfab1047c6fd5e982808f65717bfe
         if self.sect_attrs.has_member("nsections"):
             return self.sect_attrs.nsections
 
@@ -277,7 +261,6 @@ class module(generic.GenericIntelProcess):
             count=self.num_symtab,
         )
         for elf_sym_obj in elf_syms:
-            # Prepare the symbol object for methods like get_name()
             elf_sym_obj.cached_strtab = self.section_strtab
             yield elf_sym_obj
 
@@ -301,7 +284,6 @@ class module(generic.GenericIntelProcess):
             if not sym_name:
                 continue
 
-                # Normalize sym.st_value offset, which is an address pointing to the symbol value
             sym_address = elf_sym_obj.st_value & layer.address_mask
             yield (sym_name, sym_address)
 
@@ -329,12 +311,10 @@ class module(generic.GenericIntelProcess):
             subtype=sym_type,
             count=self.num_symtab,
         )
-        # They should be sorted, but just in case
         elf_syms_sorted = sorted(elf_syms, key=lambda x: x.st_value)
 
         layer = self._context.layers[self.vol.layer_name]
 
-        # The first elf_sym is null
         first_symbol = elf_syms_sorted[1]
         last_symbol = elf_syms_sorted[-1]
         minimum_address = first_symbol.st_value & layer.address_mask
@@ -393,10 +373,8 @@ class module(generic.GenericIntelProcess):
     @property
     def section_strtab(self) -> Optional[interfaces.objects.ObjectInterface]:
         try:
-            # Newer kernels
             if self.has_member("kallsyms"):
                 return self.kallsyms.strtab
-            # Older kernels
             elif self.has_member("strtab"):
                 return self.strtab
         except exceptions.InvalidAddressException:
@@ -411,8 +389,6 @@ class module(generic.GenericIntelProcess):
     def section_typetab(self) -> Optional[interfaces.objects.ObjectInterface]:
         try:
             if self.has_member("kallsyms") and self.kallsyms.has_member("typetab"):
-                # kernels >= 4.5 8244062ef1e54502ef55f54cced659913f244c3e: kallsyms was added
-                # kernels >= 5.2 1c7651f43777cdd59c1aaa82c87324d3e7438c7b: types have its own array
                 return self.kallsyms.typetab
         except exceptions.InvalidAddressException:
             vollog.debug(
@@ -436,12 +412,10 @@ class module(generic.GenericIntelProcess):
         """
         try:
             if self.has_member("kallsyms") and self.kallsyms.has_member("typetab"):
-                # kernels >= 5.2 1c7651f43777cdd59c1aaa82c87324d3e7438c7b types have its own array
                 layer = self._context.layers[self.vol.layer_name]
                 sym_type = layer.read(self.section_typetab + symbol_index, 1)
                 sym_type = sym_type.decode("utf-8", errors="ignore")
             else:
-                # kernels < 5.2 the type was stored in the st_info
                 sym_type = chr(symbol.st_info)
         except exceptions.InvalidAddressException:
             vollog.debug(
@@ -455,7 +429,6 @@ class module(generic.GenericIntelProcess):
 class task_struct(generic.GenericIntelProcess):
     def is_valid(self) -> bool:
         layer = self._context.layers[self.vol.layer_name]
-        # Make sure the entire task content is readable
         if not layer.is_valid(self.vol.offset, self.vol.size):
             return False
 
@@ -518,7 +491,6 @@ class task_struct(generic.GenericIntelProcess):
 
         if preferred_name is None:
             preferred_name = self.vol.layer_name + f"_Process{self.pid}"
-        # Add the constructed layer and return the name
         return self._add_process_layer(
             self._context, dtb, config_prefix, preferred_name
         )
@@ -548,7 +520,6 @@ class task_struct(generic.GenericIntelProcess):
             if heap_only and not (start <= self.mm.brk and end >= self.mm.start_brk):
                 continue
             else:
-                # FIXME: Check if this actually needs to be printed out or not
                 vollog.info(
                     f"adding vma: {start:x} {self.mm.brk:x} | {end:x} {self.mm.start_brk:x}"
                 )
@@ -588,10 +559,8 @@ class task_struct(generic.GenericIntelProcess):
         if vmlinux.get_type("task_struct").has_member("signal") and vmlinux.get_type(
             "signal_struct"
         ).has_member("thread_head"):
-            # kernels >= 6.7 - via signals
             return self.signal.thread_head.to_list(task_struct_symname, "thread_node")
         elif vmlinux.get_type("task_struct").has_member("thread_group"):
-            # kernels < 6.7 - via thread_group
             return self.thread_group.to_list(task_struct_symname, "thread_group")
 
         raise AttributeError("Unable to find the root dentry")
@@ -667,14 +636,10 @@ class task_struct(generic.GenericIntelProcess):
                 start_time_obj_type = start_time_obj.vol.type_name
                 start_time_obj_type_name = start_time_obj_type.split(constants.BANG)[1]
                 if start_time_obj_type_name != "timespec":
-                    # kernels >= 3.17 real_start_time and start_time are u64
-                    # kernels >= 5.5 uses start_boottime which is also a u64
                     start_time = Timespec64Concrete.new_from_nsec(start_time_obj)
                 else:
-                    # kernels < 3.17 real_start_time and start_time are timespec
                     start_time = Timespec64Concrete.new_from_timespec(start_time_obj)
 
-                # This is relative to the boot time so it makes sense to be a timedelta.
                 return start_time.to_timedelta()
 
         raise AttributeError("Unsupported task_struct start_time member")
@@ -683,11 +648,9 @@ class task_struct(generic.GenericIntelProcess):
         """Returns the task's time namespace"""
         vmlinux = linux.LinuxUtilities.get_module_from_volobj_type(self._context, self)
         if not self.has_member("nsproxy"):
-            # kernels < 2.6.19: ab516013ad9ca47f1d3a936fa81303bfbf734d52
             return None
 
         if not vmlinux.get_type("nsproxy").has_member("time_ns"):
-            # kernels < 5.6 769071ac9f20b6a447410c7eaa55d1a5233ef40c
             return None
 
         return self.nsproxy.time_ns
@@ -696,11 +659,8 @@ class task_struct(generic.GenericIntelProcess):
         """Returns the task's time namespace ID."""
         time_ns = self.get_time_namespace()
         if not time_ns:
-            # kernels < 5.6
             return None
 
-        # We are good. ns_common (ns) was introduced in kernels 3.19. So by the time the
-        # time namespace was added in kernels 5.6, it already included the ns member.
         return time_ns.ns.inum
 
     def _get_time_namespace_offsets(
@@ -709,11 +669,9 @@ class task_struct(generic.GenericIntelProcess):
         """Returns the time offsets from the task's time namespace."""
         time_ns = self.get_time_namespace()
         if not time_ns:
-            # kernels < 5.6
             return None
 
         if not time_ns.has_member("offsets"):
-            # kernels < 5.6 af993f58d69ee9c1f421dfc87c3ed231c113989c
             return None
 
         return time_ns.offsets
@@ -751,24 +709,19 @@ class task_struct(generic.GenericIntelProcess):
 
         vmlinux = linux.LinuxUtilities.get_module_from_volobj_type(self._context, self)
         if vmlinux.has_symbol("tk_core"):
-            # kernels >= 3.17 | tk_core | 3fdb14fd1df70325e1e91e1203a699a4803ed741
             tk_core = vmlinux.object_from_symbol("tk_core")
             timekeeper = tk_core.timekeeper
             if not timekeeper.offs_real.has_member("tv64"):
-                # kernels >= 4.10 - Tested on Ubuntu 6.8.0-41
                 boottime_nsec = timekeeper.offs_real - timekeeper.offs_boot
             else:
-                # 3.17 <= kernels < 4.10 - Tested on Ubuntu 4.4.0-142
                 boottime_nsec = timekeeper.offs_real.tv64 - timekeeper.offs_boot.tv64
             return Timespec64Concrete.new_from_nsec(boottime_nsec)
 
         elif vmlinux.has_symbol("timekeeper") and vmlinux.get_type(
             "timekeeper"
         ).has_member("wall_to_monotonic"):
-            # 3.4 <= kernels < 3.17 - Tested on Ubuntu 3.13.0-185
             timekeeper = vmlinux.object_from_symbol("timekeeper")
 
-            # timekeeper.wall_to_monotonic is timespec
             boottime = Timespec64Concrete.new_from_timespec(
                 timekeeper.wall_to_monotonic
             )
@@ -778,19 +731,15 @@ class task_struct(generic.GenericIntelProcess):
             return boottime.negate()
 
         elif vmlinux.has_symbol("wall_to_monotonic"):
-            # kernels < 3.4 - Tested on Debian7 3.2.0-4 (3.2.57-3+deb7u2)
             wall_to_monotonic = vmlinux.object_from_symbol("wall_to_monotonic")
             boottime = Timespec64Concrete.new_from_timespec(wall_to_monotonic)
             if vmlinux.has_symbol("total_sleep_time"):
-                # 2.6.23 <= kernels < 3.4 7c3f1a573237b90ef331267260358a0ec4ac9079
                 total_sleep_time = vmlinux.object_from_symbol("total_sleep_time")
                 full_type_name = total_sleep_time.vol.type_name
                 type_name = full_type_name.split(constants.BANG)[1]
                 if type_name == "timespec":
-                    # kernels >= 2.6.32 total_sleep_time is a timespec
                     boottime += total_sleep_time
                 else:
-                    # kernels < 2.6.32 total_sleep_time is an unsigned long as seconds
                     boottime.tv_sec += total_sleep_time
 
             return boottime.negate()
@@ -815,10 +764,8 @@ class task_struct(generic.GenericIntelProcess):
             return None
 
         if not root_time_namespace:
-            # Shift boot timestamp according to the task's time namespace offset
             boottime_offset_timespec = self._get_time_namespace_boottime_offset()
             if boottime_offset_timespec:
-                # Time namespace support is from kernels 5.6
                 boottime -= boottime_offset_timespec
 
         return boottime.to_datetime()
@@ -833,21 +780,14 @@ class task_struct(generic.GenericIntelProcess):
         Returns:
             A datetime with task's start time
         """
-        # Typically, we want to see the creation time seen from the root time namespace
         boottime = self.get_boottime(root_time_namespace=True)
 
-        # The kernel exports only tv_sec to procfs, see kernel's show_stat().
-        # This means user-space tools, like those in the procps package (e.g., ps, top, etc.),
-        # only use the boot time seconds to compute dates relatives to this.
         if boottime is None:
             return None
         boottime = boottime.replace(microsecond=0)
 
         task_start_time_timedelta = self._get_task_start_time()
 
-        # NOTE: Do NOT apply the task's time namespace offsets here. While the kernel uses
-        # timens_add_boottime_ns(), it's not needed here since we're seeing it from the
-        # root time namespace, not within the task's own time namespace
         return boottime + task_start_time_timedelta
 
     def get_parent_pid(self) -> int:
@@ -867,7 +807,6 @@ class task_struct(generic.GenericIntelProcess):
 
 class fs_struct(objects.StructType):
     def get_root_dentry(self):
-        # < 2.6.26
         if self.has_member("rootmnt"):
             return self.root
         elif self.root.has_member("dentry"):
@@ -875,7 +814,6 @@ class fs_struct(objects.StructType):
         raise AttributeError("Unable to find the root dentry")
 
     def get_root_mnt(self):
-        # < 2.6.26
         if self.has_member("rootmnt"):
             return self.rootmnt
         elif self.root.has_member("mnt"):
@@ -884,17 +822,13 @@ class fs_struct(objects.StructType):
 
 
 class maple_tree(objects.StructType):
-    # include/linux/maple_tree.h
-    # Mask for Maple Tree Flags
     MT_FLAGS_HEIGHT_MASK = 0x7C
     MT_FLAGS_HEIGHT_OFFSET = 0x02
 
-    # Shift and mask to extract information from maple tree node pointers
     MAPLE_NODE_TYPE_SHIFT = 0x03
     MAPLE_NODE_TYPE_MASK = 0x0F
     MAPLE_NODE_POINTER_MASK = 0xFF
 
-    # types of Maple Tree Nodes
     MAPLE_DENSE = 0
     MAPLE_LEAF_64 = 1
     MAPLE_RANGE_64 = 2
@@ -920,17 +854,10 @@ class maple_tree(objects.StructType):
     ) -> Optional[int]:
         """Recursively parse Maple Tree Nodes and yield all non empty slots"""
 
-        # Create seen set if it does not exist, e.g. on the first call into this recursive function. This
-        # must be None or an existing set of addresses for MTEs that have already been processed or that
-        # should otherwise be ignored. If parsing from the root node for example this should be None on the
-        # first call. If you needed to parse all nodes downwards from part of the tree this should still be
-        # None. If however you wanted to parse from a node, but ignore some parts of the tree below it then
-        # this could be populated with the addresses of the nodes you wish to ignore.
 
         if seen is None:
             seen = set()
 
-        # protect against unlikely loop
         if maple_tree_entry in seen:
             vollog.warning(
                 f"The mte {hex(maple_tree_entry)} has all ready been seen, no further results will be produced for this node."
@@ -939,22 +866,17 @@ class maple_tree(objects.StructType):
         else:
             seen.add(maple_tree_entry)
 
-        # check if we have exceeded the expected depth of this maple tree.
-        # e.g. when current_depth is larger than expected_maple_tree_depth there may be an issue.
-        # it is normal that expected_maple_tree_depth is equal to current_depth.
         if expected_maple_tree_depth < current_depth:
             vollog.warning(
                 f"The depth for the maple tree at {hex(self.vol.offset)} is {expected_maple_tree_depth}, however when parsing the nodes "
                 f"a depth of {current_depth} was reached. This is unexpected and may lead to incorrect results."
             )
 
-        # parse the mte to extract the pointer value, node type, and leaf status
         pointer = maple_tree_entry & ~(self.MAPLE_NODE_POINTER_MASK)
         node_type = (
             maple_tree_entry >> self.MAPLE_NODE_TYPE_SHIFT
         ) & self.MAPLE_NODE_TYPE_MASK
 
-        # create a pointer object for the node parent mte (note this will include flags in the low bits)
         symbol_table_name = self.get_symbol_table_name()
         node_parent_mte = self._context.object(
             symbol_table_name + constants.BANG + "pointer",
@@ -962,21 +884,17 @@ class maple_tree(objects.StructType):
             offset=pointer,
         )
 
-        # extract the actual pointer to the parent of this node
         node_parent_pointer = node_parent_mte & ~(self.MAPLE_NODE_POINTER_MASK)
 
-        # verify that the node_parent_pointer correctly points to the parent
         if node_parent_pointer != parent:
             return None
 
-        # create a node object
         node = self._context.object(
             symbol_table_name + constants.BANG + "maple_node",
             layer_name=self.vol.layer_name,
             offset=pointer,
         )
 
-        # parse the slots based on the node type
         if node_type == self.MAPLE_DENSE:
             for slot in node.alloc.slot:
                 if (slot & ~(self.MAPLE_NODE_TYPE_MASK)) != 0:
@@ -1006,14 +924,12 @@ class maple_tree(objects.StructType):
                         current_depth + 1,
                     )
         else:
-            # unknown maple node type
             raise AttributeError(
                 f"Unknown Maple Tree node type {node_type} at offset {hex(pointer)}."
             )
 
 
 class mm_struct(objects.StructType):
-    # TODO: As of version 3.0.0 this method should be removed
     def get_mmap_iter(self) -> Iterable[interfaces.objects.ObjectInterface]:
         """
         Deprecated: Use either get_vma_iter() or _get_mmap_iter().
@@ -1051,7 +967,6 @@ class mm_struct(objects.StructType):
             seen.add(vma_pointer)
             vma_pointer = vma_pointer.vm_next
 
-    # TODO: As of version 3.0.0 this method should be removed
     def get_maple_tree_iter(self) -> Iterable[interfaces.objects.ObjectInterface]:
         """
         Deprecated: Use either get_vma_iter() or _get_maple_tree_iter().
@@ -1083,8 +998,6 @@ class mm_struct(objects.StructType):
             except exceptions.InvalidAddressException:
                 continue
 
-            # The slots will hold values related to their slot if they are invalid
-            # Before this check, this function was returning objects on the first page of memory...
             if vma_object.vol.offset < 0x1000:
                 continue
 
@@ -1099,10 +1012,8 @@ class mm_struct(objects.StructType):
         """
 
         if self.has_member("mmap"):
-            # kernels < 6.1
             yield from self._get_mmap_iter()
         elif self.has_member("mm_mt"):
-            # kernels >= 6.1 d4af56c5c7c6781ca6ca8075e2cf5bc119ed33d1
             yield from self._get_maple_tree_iter()
         else:
             raise AttributeError("Unable to find mmap or mm_mt in mm_struct")
@@ -1123,24 +1034,22 @@ class mm_struct(objects.StructType):
 
 
 class super_block(objects.StructType):
-    # include/linux/kdev_t.h
     MINORBITS = 20
 
-    # Superblock flags
-    SB_RDONLY = 1  # Mount read-only
-    SB_NOSUID = 2  # Ignore suid and sgid bits
-    SB_NODEV = 4  # Disallow access to device special files
-    SB_NOEXEC = 8  # Disallow program execution
-    SB_SYNCHRONOUS = 16  # Writes are synced at once
-    SB_MANDLOCK = 64  # Allow mandatory locks on an FS
-    SB_DIRSYNC = 128  # Directory modifications are synchronous
-    SB_NOATIME = 1024  # Do not update access times
-    SB_NODIRATIME = 2048  # Do not update directory access times
+    SB_RDONLY = 1
+    SB_NOSUID = 2
+    SB_NODEV = 4
+    SB_NOEXEC = 8
+    SB_SYNCHRONOUS = 16
+    SB_MANDLOCK = 64
+    SB_DIRSYNC = 128
+    SB_NOATIME = 1024
+    SB_NODIRATIME = 2048
     SB_SILENT = 32768
-    SB_POSIXACL = 1 << 16  # VFS does not apply the umask
-    SB_KERNMOUNT = 1 << 22  # this is a kern_mount call
-    SB_I_VERSION = 1 << 23  # Update inode I_version field
-    SB_LAZYTIME = 1 << 25  # Update the on-disk [acm]times lazily
+    SB_POSIXACL = 1 << 16
+    SB_KERNMOUNT = 1 << 22
+    SB_I_VERSION = 1 << 23
+    SB_LAZYTIME = 1 << 25
 
     SB_OPTS = {
         SB_SYNCHRONOUS: "sync",
@@ -1279,20 +1188,14 @@ class vm_area_struct(objects.StructType):
             except exceptions.InvalidAddressException:
                 return False
 
-            # Verify that a file-backed VMA's page offset
-            # is not greater than the size of the file's inode.
-            # Check only inode sizes greater than 0 to account for
-            # special devices (e.g. "/dev/dri/card0") and prevent false negatives.
             if inode.i_size > 0 and self.get_page_offset() > inode.i_size:
                 return False
 
         return True
 
-    # only parse the rwx bits
     def get_protection(self) -> str:
         return self._parse_flags(self.vm_flags & 0b1111, vm_area_struct.perm_flags)
 
-    # used by malfind
     def get_flags(self) -> str:
         return self._parse_flags(self.vm_flags, self.extended_flags)
 
@@ -1356,11 +1259,9 @@ class vm_area_struct(objects.StructType):
                     exceptions.InvalidAddressException,
                 ) as excp:
                     vollog.debug(f"Unable to translate address {hex(i)} : {excp}")
-                    # Abort as it is likely that other addresses in the same range will also fail
                     break
         return malicious_pages
 
-    # previously used by malfind
     def is_suspicious(self, proclayer=None):
         ret = False
 
@@ -1377,7 +1278,6 @@ class vm_area_struct(objects.StructType):
                         vollog.warning(
                             f"Found malicious page(s) inside (dirty+exec) region {hex(self.vm_start)} !"
                         )
-                        # We do not attempt to find other dirty+exec pages once we have found one
                         ret = True
                         break
                 except (
@@ -1385,7 +1285,6 @@ class vm_area_struct(objects.StructType):
                     exceptions.InvalidAddressException,
                 ) as excp:
                     vollog.debug(f"Unable to translate address {hex(i)} : {excp}")
-                    # Abort as it is likely that other addresses in the same range will also fail
                     ret = False
                     break
         return ret
@@ -1394,7 +1293,7 @@ class vm_area_struct(objects.StructType):
 class qstr(objects.StructType):
     def name_as_str(self) -> str:
         if self.has_member("len"):
-            str_length = self.len + 1  # Maximum length should include null terminator
+            str_length = self.len + 1
         else:
             str_length = 255
         try:
@@ -1459,18 +1358,13 @@ class dentry(objects.StructType):
             A dentry object
         """
         if self.has_member("d_sib") and self.has_member("d_children"):
-            # kernels >= 6.8
             walk_member = "d_sib"
             list_head_member = self.d_children
         elif self.has_member("d_child") and self.has_member("d_subdirs"):
-            # 3.19.0 <= kernels < 6.8
             walk_member = "d_child"
             list_head_member = self.d_subdirs
         elif self.has_member("d_u") and self.has_member("d_subdirs"):
-            # kernels < 3.19
 
-            # Actually, 'd_u.d_child' but to_list() doesn't support something like that.
-            # Since, it's an union, everything is at the same offset than 'd_u'.
             walk_member = "d_u"
             list_head_member = self.d_subdirs
         else:
@@ -1509,7 +1403,6 @@ class struct_file(objects.StructType):
 
         inode_ptr = None
         if self.has_member("f_inode") and self.f_inode and self.f_inode.is_readable():
-            # Try first the cached value, kernels +3.9
             inode_ptr = self.f_inode
 
         if not (inode_ptr and inode_ptr.is_readable() and inode_ptr.is_valid()):
@@ -2022,10 +1915,8 @@ class kobject(objects.StructType):
 class mnt_namespace(objects.StructType):
     def get_inode(self):
         if self.has_member("proc_inum"):
-            # 98f842e675f96ffac96e6c50315790912b2812be 3.8 <= kernels < 3.19
             return self.proc_inum
         elif self.has_member("ns") and self.ns.has_member("inum"):
-            # kernels >= 3.19 435d5f4bb2ccba3b791d9ef61d2590e30b8e806e
             return self.ns.inum
         else:
             raise AttributeError("Unable to find mnt_namespace inode")
@@ -2041,11 +1932,8 @@ class mnt_namespace(objects.StructType):
         table_name = self.vol.type_name.split(constants.BANG)[0]
 
         if self.has_member("list"):
-            # kernels < 6.8
             mnt_type = table_name + constants.BANG + "mount"
             if not self._context.symbol_space.has_type(mnt_type):
-                # In kernels < 3.3, the 'mount' struct didn't exist, and the 'mnt_list'
-                # member was part of the 'vfsmount' struct.
                 mnt_type = table_name + constants.BANG + "vfsmount"
 
             yield from self.list.to_list(mnt_type, "mnt_list")
@@ -2053,12 +1941,10 @@ class mnt_namespace(objects.StructType):
             self.has_member("mounts")
             and self.mounts.vol.type_name == table_name + constants.BANG + "rb_root"
         ):
-            # kernels >= 6.8
             vmlinux = linux.LinuxUtilities.get_module_from_volobj_type(
                 self._context, self
             )
             for node in self.mounts.get_nodes():
-                # See kernel's node_to_mount()
                 mnt = linux.LinuxUtilities.container_of(
                     node, "mount", "mnt_node", vmlinux
                 )
@@ -2077,23 +1963,17 @@ class bpf_prog(objects.StructType):
     def get_type(self) -> Union[str, None]:
         """Returns a string with the eBPF program type"""
 
-        # The program type was in `bpf_prog_aux::prog_type` from 3.18.140 to
-        # 4.1.52 before it was moved to `bpf_prog::type`
         if self.has_member("type"):
-            # kernel >= 4.1.52
             return self.type.description
 
         if self.has_member("aux") and self.aux:
             if self.aux.has_member("prog_type"):
-                # 3.18.140 <= kernel < 4.1.52
                 return self.aux.prog_type.description
 
-        # kernel < 3.18.140
         return None
 
     def get_tag(self) -> Union[str, None]:
         """Returns a string with the eBPF program tag"""
-        # 'tag' was added in kernels 4.10
         if not self.has_member("tag"):
             return None
 
@@ -2113,7 +1993,6 @@ class bpf_prog(objects.StructType):
     def get_name(self) -> Union[str, None]:
         """Returns a string with the eBPF program name"""
         if not self.has_member("aux"):
-            # 'prog_aux' was added in kernels 3.18
             return None
 
         try:
@@ -2131,8 +2010,6 @@ class bpf_prog(objects.StructType):
         vmlinux = linux.LinuxUtilities.get_module_from_volobj_type(self._context, self)
         vmlinux_layer = vmlinux.context.layers[vmlinux.layer_name]
 
-        # In 5.18 (33c9805860e584b194199cab1a1e81f4e6395408) <= kernels < 6.0 (1d5f82d9dd477d5c66e0214a68c3e4f308eadd6d)
-        # 'bpf_prog_aux' has a 'use_bpf_prog_pack' member
         bpf_prog_aux_has_use_bpf_prog_pack = vmlinux.get_type(
             "bpf_prog_aux"
         ).has_member("use_bpf_prog_pack")
@@ -2154,17 +2031,14 @@ class bpf_prog(objects.StructType):
         """
         vmlinux = linux.LinuxUtilities.get_module_from_volobj_type(self._context, self)
         vmlinux_layer = vmlinux.context.layers[vmlinux.layer_name]
-        # Based on bpf_get_prog_addr_region()
         bpf_start_address = self.bpf_jit_binary_hdr_address()
 
         if vmlinux.has_type("bpf_binary_header"):
-            # kernels >= 3.11 314beb9bcabfd6b4542ccbced2402af2c6f6142a
             bpf_binary_header = vmlinux.object(
                 object_type="bpf_binary_header", offset=bpf_start_address, absolute=True
             )
             pages = bpf_binary_header.pages
         else:
-            # kernels < 3.11 The first member is always the size
             pages = vmlinux.object(
                 object_type="unsigned int", offset=bpf_start_address, absolute=True
             )
@@ -2178,7 +2052,6 @@ class bpf_prog_aux(objects.StructType):
     def get_name(self) -> Union[str, None]:
         """Returns a string with the eBPF program name"""
         if not self.has_member("name"):
-            # 'name' was added in kernels 4.15
             return None
 
         try:
@@ -2190,7 +2063,6 @@ class bpf_prog_aux(objects.StructType):
 
 
 class cred(objects.StructType):
-    # struct cred was added in kernels 2.6.29
     def _get_cred_int_value(self, member: str) -> int:
         """Helper to obtain the right cred member value for the current kernel.
 
@@ -2209,10 +2081,8 @@ class cred(objects.StructType):
 
         cred_val = self.member(member)
         if hasattr(cred_val, "val"):
-            # From kernels 3.5.7 on it is a 'kuid_t' type
             value = cred_val.val
         elif isinstance(cred_val, objects.Integer):
-            # From at least 2.6.30 and until 3.5.7 it was a 'uid_t' type which was an 'unsigned int'
             value = cred_val
         else:
             raise AttributeError("Kernel struct cred is not supported")
@@ -2257,7 +2127,6 @@ class cred(objects.StructType):
 
 
 class kernel_cap_struct(objects.StructType):
-    # struct kernel_cap_struct exists from 2.1.92 <= kernels < 6.3
     @classmethod
     def get_last_cap_value(cls) -> int:
         """Returns the latest capability ID supported by the framework.
@@ -2277,7 +2146,6 @@ class kernel_cap_struct(objects.StructType):
         try:
             cap_last_cap = vmlinux.object_from_symbol(symbol_name="cap_last_cap")
         except exceptions.SymbolError:
-            # It should be a kernel < 3.2, let's use our list of capabilities
             cap_last_cap = self.get_last_cap_value()
 
         return (1 << cap_last_cap + 1) - 1
@@ -2314,22 +2182,14 @@ class kernel_cap_struct(objects.StructType):
 
         if isinstance(self.cap, objects.Array):
             if len(self.cap) == 1:
-                # At least in the vanilla kernel, from 2.6.24 to 2.6.25
-                # kernel_cap_struct::cap become a two elements array.
-                # However, in some distros or custom kernel can technically
-                # be _KERNEL_CAPABILITY_U32S = _LINUX_CAPABILITY_U32S_1
-                # Leaving this code here for the sake of ensuring completeness.
                 cap_value = self.cap[0]
             elif len(self.cap) == 2:
-                # In 2.6.25.x <= kernels < 6.3 kernel_cap_struct::cap is a two
-                # elements __u32 array that constitutes a 64bit bitfield.
                 cap_value = (self.cap[1] << 32) | self.cap[0]
             else:
                 raise exceptions.VolatilityException(
                     "Unsupported kernel capabilities implementation"
                 )
         else:
-            # In kernels < 2.6.25.x kernel_cap_struct::cap is a __u32
             cap_value = self.cap
 
         return cap_value & self.get_kernel_cap_full()
@@ -2363,7 +2223,6 @@ class kernel_cap_struct(objects.StructType):
 
 
 class kernel_cap_t(kernel_cap_struct):
-    # In kernels 6.3 kernel_cap_struct became the kernel_cap_t typedef
     def get_capabilities(self) -> int:
         """Returns the capability bitfield value
 
@@ -2372,7 +2231,6 @@ class kernel_cap_t(kernel_cap_struct):
         """
 
         if self.has_member("val"):
-            # In kernels >= 6.3 kernel_cap_t::val is a u64
             cap_value = self.val
         else:
             raise exceptions.VolatilityException(
@@ -2400,7 +2258,6 @@ class Timespec64Abstract(abc.ABC):
     def new_from_nsec(cls, nsec) -> "Timespec64Concrete":
         """Creates a new instance from an integer in nanoseconds"""
 
-        # Based on ns_to_timespec64()
         if nsec > 0:
             tv_sec = nsec // linux_constants.NSEC_PER_SEC
             tv_nsec = nsec % linux_constants.NSEC_PER_SEC
@@ -2416,14 +2273,12 @@ class Timespec64Abstract(abc.ABC):
     def to_datetime(self) -> datetime.datetime:
         """Converts this Timespec64Abstract subclass object to a UTC aware datetime"""
 
-        # pylint: disable=E1101
         return conversion.unixtime_to_datetime(
             self.tv_sec + self.tv_nsec / linux_constants.NSEC_PER_SEC
         )
 
     def to_timedelta(self) -> datetime.timedelta:
         """Converts this Timespec64Abstract subclass object to timedelta"""
-        # pylint: disable=E1101
         return datetime.timedelta(
             seconds=self.tv_sec + self.tv_nsec / linux_constants.NSEC_PER_SEC
         )
@@ -2434,7 +2289,6 @@ class Timespec64Abstract(abc.ABC):
         if not isinstance(other, Timespec64Abstract):
             raise TypeError("Requires an object subclass of Timespec64Abstract")
 
-        # pylint: disable=E1101
         result = Timespec64Concrete(
             tv_sec=self.tv_sec + other.tv_sec,
             tv_nsec=self.tv_nsec + other.tv_nsec,
@@ -2454,7 +2308,6 @@ class Timespec64Abstract(abc.ABC):
 
     def negate(self) -> "Timespec64Concrete":
         """Returns a new Timespec64Concrete object with the values of the current object negated"""
-        # pylint: disable=E1101
         result = Timespec64Concrete(
             tv_sec=-self.tv_sec,
             tv_nsec=-self.tv_nsec,
@@ -2466,9 +2319,7 @@ class Timespec64Abstract(abc.ABC):
 
     def normalize(self):
         """Normalize any overflow in tv_sec and tv_nsec."""
-        # Based on kernel's set_normalized_timespec64()
 
-        # pylint: disable=E1101
         while self.tv_nsec >= linux_constants.NSEC_PER_SEC:
             self.tv_nsec -= linux_constants.NSEC_PER_SEC
             self.tv_sec += 1
@@ -2498,8 +2349,6 @@ class timespec64(Timespec64Abstract, objects.StructType):
 
 class inode(objects.StructType):
     def is_valid(self) -> bool:
-        # i_count is a 'signed' counter (atomic_t). Smear, or essentially a wrong inode
-        # pointer, will easily cause an integer overflow here.
         return self.i_ino > 0 and self.i_count.counter >= 0
 
     @property
@@ -2569,17 +2418,12 @@ class inode(objects.StructType):
         self, member
     ) -> Union[datetime.datetime, interfaces.renderers.BaseAbsentValue]:
         if self.has_member(f"{member}_sec") and self.has_member(f"{member}_nsec"):
-            # kernels >= 6.11 it's i_*_sec -> time64_t and i_*_nsec -> u32
-            # Ref Linux commit 3aa63a569c64e708df547a8913c84e64a06e7853
             return conversion.unixtime_to_datetime(
                 self.member(f"{member}_sec") + self.has_member(f"{member}_nsec") / 1e9
             )
         elif self.has_member(f"__{member}"):
-            # 6.6 <= kernels < 6.11 it's a timespec64
-            # Ref Linux commit 13bc24457850583a2e7203ded05b7209ab4bc5ef / 12cd44023651666bd44baa36a5c999698890debb
             return self.member(f"__{member}").to_datetime()
         elif self.has_member(member):
-            # In kernels < 6.6 it's a timespec64 or timespec
             return self.member(member).to_datetime()
         else:
             raise exceptions.VolatilityException(
@@ -2670,10 +2514,8 @@ class address_space(objects.StructType):
     def i_pages(self):
         """Returns the appropriate member containing the page cache tree"""
         if self.has_member("i_pages"):
-            # Kernel >= 4.17 b93b016313b3ba8003c3b8bb71f569af91f19fc7
             return self.member("i_pages")
         elif self.has_member("page_tree"):
-            # Kernel < 4.17
             return self.member("page_tree")
 
         raise exceptions.VolatilityException("Unsupported page cache tree")
@@ -2704,7 +2546,6 @@ class page(objects.StructType):
             vollog.debug(
                 "Unable to find pageflags enum. This can happen in kernels < 2.6.26 or wrong ISF"
             )
-            # set to empty dict to show that the enum was not found, and so shouldn't be searched for again
             pageflags_enum = {}
 
         return pageflags_enum
@@ -2721,27 +2562,18 @@ class page(objects.StructType):
 
         vmemmap_start = None
         if vmlinux.has_symbol("mem_section"):
-            # SPARSEMEM_VMEMMAP physical memory model: memmap is virtually contiguous
             if vmlinux.has_symbol("vmemmap_base"):
-                # CONFIG_DYNAMIC_MEMORY_LAYOUT - KASLR kernels >= 4.9
                 vmemmap_start = vmlinux.object_from_symbol("vmemmap_base")
             else:
-                # !CONFIG_DYNAMIC_MEMORY_LAYOUT
                 if vmlinux_layer._maxvirtaddr < 57:
-                    # 4-Level paging -> VMEMMAP_START = __VMEMMAP_BASE_L4
                     vmemmap_base_l4 = 0xFFFFEA0000000000
                     vmemmap_start = vmemmap_base_l4
                 else:
-                    # 5-Level paging -> VMEMMAP_START = __VMEMMAP_BASE_L5
-                    # FIXME: Once 5-level paging is supported, uncomment the following lines and remove the exception
-                    # vmemmap_base_l5 = 0xFFD4000000000000
-                    # vmemmap_start = vmemmap_base_l5
                     raise exceptions.VolatilityException(
                         "5-level paging is not yet supported"
                     )
 
         elif vmlinux.has_symbol("mem_map"):
-            # FLATMEM physical memory model, typically 32bit
             vmemmap_start = vmlinux.object_from_symbol("mem_map")
 
         elif vmlinux.has_symbol("node_data"):
@@ -2841,7 +2673,6 @@ class IDR(objects.StructType):
         Returns:
             Maximum ID for a given number of layers
         """
-        # Kernel < 4.17
         bits = min([self.INT_SIZE, num_layers * self.IDR_BITS, self.MAX_IDR_SHIFT])
 
         return (1 << bits) - 1
@@ -2884,7 +2715,6 @@ class IDR(objects.StructType):
         return idr_layer
 
     def _old_kernel_get_entries(self) -> Iterable[int]:
-        # Kernels < 4.11
         cur = self.cur
         total = next_id = 0
         while next_id < cur:
@@ -2896,7 +2726,6 @@ class IDR(objects.StructType):
             next_id += 1
 
     def _new_kernel_get_entries(self) -> Iterable[int]:
-        # Kernels >= 4.11
         id_storage = linux.IDStorage.choose_id_storage(
             self._context, kernel_module_name="kernel"
         )
@@ -2912,10 +2741,8 @@ class IDR(objects.StructType):
             A pointer associated with each element.
         """
         if self.has_member("idr_rt"):
-            # Kernels >= 4.11
             get_entries_func = self._new_kernel_get_entries
         else:
-            # Kernels < 4.11
             get_entries_func = self._old_kernel_get_entries
 
         yield from get_entries_func()
@@ -2970,7 +2797,6 @@ class scatterlist(objects.StructType):
         return self.page_link & ~self.SG_PAGE_LINK_MASK
 
     def _sg_dma_len(self) -> int:
-        # Depends on CONFIG_NEED_SG_DMA_LENGTH
         if self.has_member("dma_length"):
             return self.dma_length
         return self.length
@@ -3020,21 +2846,16 @@ class scatterlist(objects.StructType):
         sg = self
         sg_max_single_alloc = self._get_sg_max_single_alloc()
 
-        # Empty scatterlists protection
         if sg.page_link == 0 and sg._sg_dma_len() == 0 and sg.dma_address == 0:
             return None
         else:
-            # Yield itself first
             yield sg
 
         entries_count = 1
-        # entries_count <= sg_max_single_alloc should always be true if the
-        # scatterlists were correctly chained.
         while entries_count <= sg_max_single_alloc:
             sg = sg._sg_next()
             if sg is None:
                 break
-            # Points to a new scatterlist
             elif sg._sg_is_chain():
                 entries_count = 0
             else:
@@ -3050,7 +2871,6 @@ class scatterlist(objects.StructType):
         Returns:
             An iterator of bytes
         """
-        # Either "physical" is layer-1 because this is a module layer, or "physical" is the current layer
         physical_layer_name = self._context.layers[self.vol.layer_name].config.get(
             "memory_layer", self.vol.layer_name
         )
@@ -3076,9 +2896,6 @@ class latch_tree_root(objects.StructType):
         """Gets the latch tree node from the RBTree node.
         Based on __lt_from_rb()
         """
-        # Unfortunately, we cannot use our LinuxUtilities.container_of() here, since the
-        # member is indexed by the 'index' variable:
-        #   ltn = container_of(node, struct latch_tree_node, node[idx])
         pointer_size = self._get_type_cached("pointer").size
         type_dec = self._get_type_cached("latch_tree_node")
         member_offset = type_dec.relative_child_offset("node") + index * pointer_size
@@ -3104,14 +2921,10 @@ class latch_tree_root(objects.StructType):
         Returns:
             latch_tree_node: A pointer to the node matching key or None.
         """
-        # latch_tree_root >= 4.2 ade3f510f93a5613b672febe88eff8ea7f1c63b7
 
-        # Use the lowest sequence bit as an index for picking which data copy to read
         if self.seq.has_member("seqcount"):
-            # kernels >= 5.10 0c9794c8b6781eb7dad8e19b78c5d4557790597a
             sequence = self.seq.seqcount.sequence
         elif self.seq.has_member("sequence"):
-            # 4.2 <= kernel < 5.10
             sequence = self.seq.sequence
         else:
             raise AttributeError("Unsupported sequence type implementation")
@@ -3143,11 +2956,8 @@ class kernel_symbol(objects.StructType):
 
     def _do_get_name(self) -> str:
         if self.has_member("name_offset"):
-            # kernel >= 4.19 and CONFIG_HAVE_ARCH_PREL32_RELOCATIONS=y
-            # See 7290d58095712a89f845e1bca05334796dd49ed2
             name_offset = self._offset_to_ptr(self.name_offset)
         elif self.has_member("name"):
-            # kernel < 4.19 or CONFIG_HAVE_ARCH_PREL32_RELOCATIONS=n
             name_offset = self.member("name")
         else:
             raise AttributeError("Unsupported kernel_symbol type implementation")
@@ -3164,11 +2974,8 @@ class kernel_symbol(objects.StructType):
 
     def _do_get_value(self) -> int:
         if self.has_member("value_offset"):
-            # kernel >= 4.19 and CONFIG_HAVE_ARCH_PREL32_RELOCATIONS=y
-            # See 7290d58095712a89f845e1bca05334796dd49ed2
             return self._offset_to_ptr(self.value_offset)
         elif self.has_member("value"):
-            # kernel < 4.19 or CONFIG_HAVE_ARCH_PREL32_RELOCATIONS=n
             return self.member("value")
 
         raise AttributeError("Unsupported kernel_symbol type implementation")
@@ -3181,11 +2988,8 @@ class kernel_symbol(objects.StructType):
 
     def _do_get_namespace(self) -> str:
         if self.has_member("namespace_offset"):
-            # kernel >= 4.19 and CONFIG_HAVE_ARCH_PREL32_RELOCATIONS=y
-            # See 7290d58095712a89f845e1bca05334796dd49ed2
             namespace_offset = self._offset_to_ptr(self.namespace_offset)
         elif self.has_member("namespace"):
-            # kernel < 4.19 or CONFIG_HAVE_ARCH_PREL32_RELOCATIONS=n
             namespace_offset = self.member("namespace")
         else:
             raise AttributeError("Unsupported kernel_symbol type implementation")
@@ -3215,7 +3019,6 @@ class module_sect_attr(objects.StructType):
                     self.battr.attr.name, count=linux_constants.ATTRIBUTE_NAME_MAX_SIZE
                 )
             except exceptions.InvalidAddressException:
-                # if battr is present then its name attribute needs to be valid
                 vollog.debug(f"Invalid battr name for section at {self.vol.offset:#x}")
                 return None
 
@@ -3225,7 +3028,6 @@ class module_sect_attr(objects.StructType):
                     self.name, count=linux_constants.ATTRIBUTE_NAME_MAX_SIZE
                 )
             except exceptions.InvalidAddressException:
-                # specifically do not return here to give `mattr` a chance
                 vollog.debug(f"Invalid direct name for section at {self.vol.offset:#x}")
 
         elif self.name.vol.type_name == "pointer":
@@ -3234,12 +3036,10 @@ class module_sect_attr(objects.StructType):
                     self.name, count=linux_constants.ATTRIBUTE_NAME_MAX_SIZE
                 )
             except exceptions.InvalidAddressException:
-                # specifically do not return here to give `mattr` a chance
                 vollog.debug(
                     f"Invalid pointer name for section at {self.vol.offset:#x}"
                 )
 
-        # if everything else failed...
         if hasattr(self, "mattr"):
             try:
                 return utility.pointer_to_string(

@@ -1,5 +1,3 @@
-# This file is Copyright 2020 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
 import contextlib
 import logging
 from typing import List
@@ -21,7 +19,6 @@ class Envars(interfaces.plugins.PluginInterface):
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
-        # Since we're calling the plugin, make sure we have the plugin's requirements
         return [
             requirements.ModuleRequirement(
                 name="kernel",
@@ -65,7 +62,6 @@ class Envars(interfaces.plugins.PluginInterface):
             kernel_module_name=self.config["kernel"],
             hive_offsets=None,
         ):
-            ## The global variables
             sys = None
             try:
                 sys = hive.get_key(
@@ -103,7 +99,6 @@ class Envars(interfaces.plugins.PluginInterface):
                             continue
 
             ntuser = None
-            ## The user-specific variables
             with contextlib.suppress(
                 KeyError,
                 registry.RegistryException,
@@ -129,7 +124,6 @@ class Envars(interfaces.plugins.PluginInterface):
                             )
                             continue
 
-            ## The volatile user variables
             try:
                 key = hive.get_key("Volatile Environment")
             except (
@@ -155,8 +149,6 @@ class Envars(interfaces.plugins.PluginInterface):
             except KeyError:
                 continue
 
-        ## These are variables set explicitly but are
-        ## common enough to ignore safely.
         values.extend(
             [
                 "ProgramFiles",

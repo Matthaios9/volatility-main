@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 from volatility3.framework import interfaces
 from volatility3.framework import renderers
@@ -53,7 +50,6 @@ class Malfind(interfaces.plugins.PluginInterface):
                 yield vma, data
 
     def _generator(self, tasks):
-        # determine if we're on a 32 or 64 bit kernel
         if self.context.modules[self.config["kernel"]].get_type("pointer").size == 4:
             is_32bit_arch = True
         else:

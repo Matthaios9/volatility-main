@@ -52,21 +52,17 @@ class POOL_HEADER(objects.StructType):
         if constants.BANG in type_name:
             symbol_table_name, type_name = type_name.split(constants.BANG)[0:2]
 
-        # when checking for symbols from a table other than nt_symbols grab _OBJECT_HEADER from the kernel
-        # because symbol_table_name will be different from kernel_symbol_table.
         if kernel_symbol_table:
             object_header_type = self._context.symbol_space.get_type(
                 kernel_symbol_table + constants.BANG + "_OBJECT_HEADER"
             )
         else:
-            # otherwise symbol_table_name *is* the kernel symbol table, so just use that.
             object_header_type = self._context.symbol_space.get_type(
                 symbol_table_name + constants.BANG + "_OBJECT_HEADER"
             )
 
         pool_header_size = self.vol.size
 
-        # if there is no object type, then just instantiate a structure
         if not executive:
             mem_object = self._context.object(
                 symbol_table_name + constants.BANG + type_name,
@@ -76,7 +72,6 @@ class POOL_HEADER(objects.StructType):
             )
             yield mem_object
 
-        # otherwise we have an executive object in the pool
         else:
             if symbols.symbol_table_is_64bit(
                 context=self._context, symbol_table_name=symbol_table_name
@@ -85,7 +80,6 @@ class POOL_HEADER(objects.StructType):
             else:
                 alignment = 8
 
-            # use the top down approach for windows 8 and later
             if use_top_down:
                 body_offset = object_header_type.relative_child_offset("Body")
                 infomask_offset = object_header_type.relative_child_offset("InfoMask")
@@ -106,22 +100,15 @@ class POOL_HEADER(objects.StructType):
                 )
                 max_optional_headers_length = sum(lengths_of_optional_headers)
 
-                # define the starting and ending bounds for the scan
                 start_offset = self.vol.offset + pool_header_size
                 addr_limit = min(
                     max_optional_headers_length, self.BlockSize * alignment
                 )
 
-                # A single read is better than lots of little one-byte reads.
-                # We're ok padding this, because the byte we'd check would be 0 which would only be valid if there
-                # were no optional headers in the first place (ie, if we read too much for headers that don't exist,
-                # but the bit we could read were valid)
                 infomask_data = self._context.layers[self.vol.layer_name].read(
                     start_offset, addr_limit + infomask_offset, pad=True
                 )
 
-                # Addr stores the offset to the potential start of the OBJECT_HEADER from just after the POOL_HEADER
-                # It will always be aligned to a particular alignment
                 for addr in range(0, addr_limit, alignment):
                     infomask_value = infomask_data[addr + infomask_offset]
                     pointercount_value = int.from_bytes(
@@ -144,21 +131,8 @@ class POOL_HEADER(objects.StructType):
                             if i == padding_available:
                                 padding_present = True
 
-                    # PADDING_INFO is a special case (4 bytes that contain the total padding length)
                     padding_length = 0
                     if padding_present:
-                        # Read the four bytes from just before the next optional_headers_length minus the padding_info size
-                        #
-                        #  ---------------
-                        #  POOL_HEADER
-                        #  ---------------
-                        #
-                        #  start of PADDING_INFO
-                        #  ---------------
-                        #  End of other optional headers
-                        #  ---------------
-                        #  OBJECT_HEADER
-                        #  ---------------
                         if addr - optional_headers_length < 0:
                             continue
                         (padding_length,) = struct.unpack(
@@ -173,9 +147,6 @@ class POOL_HEADER(objects.StructType):
                             padding_available or 0
                         ]
 
-                    # Certain versions of windows have PADDING_INFO lengths that are too long
-                    # So we now check that the padding length is at a minimum the right length
-                    # and that it doesn't go beyond the entirety of the data
                     if addr - optional_headers_length >= padding_length > addr:
                         continue
 
@@ -192,7 +163,6 @@ class POOL_HEADER(objects.StructType):
                         if mem_object.is_valid():
                             yield mem_object
 
-            # use the bottom up approach for windows 7 and earlier
             else:
                 type_size = self._context.symbol_space.get_type(
                     symbol_table_name + constants.BANG + type_name
@@ -241,10 +211,6 @@ class POOL_HEADER(objects.StructType):
                 header_type = context.symbol_space.get_type(type_name)
                 headers.append(header)
                 sizes.append(header_type.size)
-                # Some of these may not exist, for example:
-                #   if build < 9200: PADDING_INFO else: AUDIT_INFO
-                #   if build == 10586: HANDLE_REVOCATION_INFO else EXTENDED_INFO
-                # based on what's present and what's not, this list should be the right order and the right length
         return headers, sizes
 
     def is_free_pool(self):
@@ -277,8 +243,6 @@ class POOL_TRACKER_BIG_PAGES(objects.StructType):
     pool_type_lookup: Dict[str, str] = {}
 
     def _generate_pool_type_lookup(self):
-        # Enumeration._generate_inverse_choices() raises ValueError because multiple enum names map to the same
-        # value in the kernel _POOL_TYPE so create a custom mapping here and take the first match
         symbol_table_name = self.vol.type_name.split(constants.BANG)[0]
         pool_type_enum = self._context.symbol_space.get_enumeration(
             symbol_table_name + constants.BANG + "_POOL_TYPE"
@@ -303,7 +267,6 @@ class POOL_TRACKER_BIG_PAGES(objects.StructType):
 
     def get_pool_type(self) -> Union[str, interfaces.renderers.BaseAbsentValue]:
         """Returns the enum name for the PoolType value on applicable systems"""
-        # Not applicable until Vista
         if hasattr(self, "PoolType"):
             if not self.pool_type_lookup:
                 self._generate_pool_type_lookup()
@@ -315,7 +278,6 @@ class POOL_TRACKER_BIG_PAGES(objects.StructType):
 
     def get_number_of_bytes(self) -> Union[int, interfaces.renderers.BaseAbsentValue]:
         """Returns the NumberOfBytes value on applicable systems"""
-        # Not applicable until Vista
         try:
             return self.NumberOfBytes
         except AttributeError:
@@ -334,7 +296,6 @@ class ExecutiveObject(interfaces.objects.ObjectInterface):
                 f"Invalid symbol table name syntax (no {constants.BANG} found)"
             )
 
-        # caller provided symbol table allows for scanning for objects from any module
         if not symbol_table_name:
             symbol_table_name = self.vol.type_name.split(constants.BANG)[0]
 
@@ -362,8 +323,6 @@ class OBJECT_HEADER(objects.StructType):
     def is_valid(self) -> bool:
         """Determine if the object is valid."""
 
-        # if self.InfoMask > 0x48:
-        #    return False
 
         try:
             if self.PointerCount > 0x1000000 or self.PointerCount < 0:
@@ -387,7 +346,6 @@ class OBJECT_HEADER(objects.StructType):
             return self.vol.object_header_object_type
 
         try:
-            # vista and earlier have a Type member
             length = self.Type.member("Name").Length
             if length == 0 or length > 128:
                 string = None
@@ -399,8 +357,6 @@ class OBJECT_HEADER(objects.StructType):
             self._vol["object_header_object_type"] = string
 
         except AttributeError:
-            # windows 7 and later have a TypeIndex, but windows 10
-            # further encodes the index value with nt1!ObHeaderCookie
             try:
                 type_index = ((self.vol.offset >> 8) ^ cookie ^ self.TypeIndex) & 0xFF
             except (AttributeError, TypeError):
@@ -429,7 +385,6 @@ class OBJECT_HEADER(objects.StructType):
                     f"Could not find kernel_virtual_offset for layer: {self.vol.layer_name}"
                 )
 
-            # We know this symbol table name can't exist because we checked for it earlier
             ntkrnlmp = self._context.module(
                 symbol_table_name, layer_name=self.vol.layer_name, offset=kvo
             )
@@ -437,7 +392,6 @@ class OBJECT_HEADER(objects.StructType):
         try:
             header_offset = self.NameInfoOffset
         except AttributeError:
-            # http://codemachine.com/article_objectheader.html (Windows 7 and later)
             name_info_bit = 0x2
 
             address = ntkrnlmp.get_symbol("ObpInfoMaskToOffset").address

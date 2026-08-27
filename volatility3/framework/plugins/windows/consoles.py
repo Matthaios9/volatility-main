@@ -1,8 +1,4 @@
-# This file is Copyright 2024 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
-# This module attempts to locate windows console histories.
 
 import logging
 import os
@@ -30,12 +26,10 @@ class Consoles(interfaces.plugins.PluginInterface):
 
     _required_framework_version = (2, 4, 0)
 
-    # 2.0.0 - change the signature of `get_console_settings_from_registry`
     _version = (3, 0, 0)
 
     @classmethod
     def get_requirements(cls):
-        # Since we're calling the plugin, make sure we have the plugin's requirements
         return [
             requirements.ModuleRequirement(
                 name="kernel",
@@ -175,13 +169,10 @@ class Consoles(interfaces.plugins.PluginInterface):
             nt_major_version = int(kuser.NtMajorVersion)
             nt_minor_version = int(kuser.NtMinorVersion)
         except ValueError:
-            # vers struct exists, but is not an int anymore?
             raise NotImplementedError(
                 "Kernel Debug Structure version format not supported!"
             )
         except Exception:
-            # unsure what to raise here. Also, it might be useful to add some kind of fallback,
-            # either to a user-provided version or to another method to determine conhost.exe's version
             raise exceptions.VolatilityException(
                 "Kernel Debug Structure missing VERSION/KUSER structure, unable to determine Windows version!"
             )
@@ -191,16 +182,10 @@ class Consoles(interfaces.plugins.PluginInterface):
         )
 
         if nt_major_version == 10 and arch == "x64":
-            # win10 x64 has an additional class type we have to include.
             class_types = consoles.win10_x64_class_types
         else:
-            # default to general class types
             class_types = consoles.class_types
 
-        # these versions are listed explicitly because symbol files differ based on
-        # version *and* architecture. this is currently the clearest way to show
-        # the differences, even if it introduces a fair bit of redundancy.
-        # furthermore, it is easy to append new versions.
         if arch == "x86":
             version_dict = {}
         else:
@@ -219,12 +204,8 @@ class Consoles(interfaces.plugins.PluginInterface):
                 (10, 0, 25398, 0): "consoles-win10-22000-x64",
             }
 
-        # we do not need to check for conhost's specific FileVersion in every case
-        conhost_mod_version = 0  # keep it 0 as a default
+        conhost_mod_version = 0
 
-        # we need to define additional version numbers (which are then found via conhost.exe's FileVersion header) in case there is
-        # ambiguity _within_ an OS version. If such a version number (last number of the tuple) is defined for the current OS
-        # we need to inspect conhost.exe's headers to see if we can grab the precise version
         if [
             (a, b, c, d)
             for a, b, c, d in version_dict
@@ -254,7 +235,6 @@ class Consoles(interfaces.plugins.PluginInterface):
                     f"Found conhost.exe version {major}.{minor}.{product}.{build} in {conhost_layer_name} at base {conhost_base:#x}"
                 )
             except (exceptions.InvalidAddressException, TypeError, AttributeError):
-                # the following is IntelLayer specific and might need to be adapted to other architectures.
                 physical_layer_name = context.layers[kernel.layer_name].config.get(
                     "memory_layer", None
                 )
@@ -275,11 +255,6 @@ class Consoles(interfaces.plugins.PluginInterface):
                     "Unable to retrieve physical memory layer, skipping FileVersion check."
                 )
 
-        # when determining the symbol file we have to consider the following cases:
-        # the determined version's symbol file is found by intermed.create -> proceed
-        # the determined version's symbol file is not found by intermed -> intermed will throw an exc and abort
-        # the determined version has no mapped symbol file -> if win10 use latest, otherwise throw exc
-        # windows version cannot be determined -> throw exc
 
         filename = version_dict.get(
             (
@@ -291,9 +266,6 @@ class Consoles(interfaces.plugins.PluginInterface):
         )
 
         if not filename:
-            # no match on filename means that we possibly have a version newer than those listed here.
-            # try to grab the latest supported version of the current image NT version. If that symbol
-            # version does not work, support has to be added manually.
             current_versions = [
                 (nt_maj, nt_min, vers_min, conhost_ver)
                 for nt_maj, nt_min, vers_min, conhost_ver in version_dict
@@ -444,7 +416,6 @@ class Consoles(interfaces.plugins.PluginInterface):
 
             found_console_info_for_proc = False
             console_info = None
-            # scan for potential _CONSOLE_INFORMATION structures by using the CommandHistorySize
             for max_history_value in max_history:
                 max_history_bytes = struct.pack("H", max_history_value)
                 vollog.debug(

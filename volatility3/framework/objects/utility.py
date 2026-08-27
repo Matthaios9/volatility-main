@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import re
 import logging
@@ -51,7 +48,6 @@ def array_to_string(
     Returns:
         A decoded string representation of the character array.
     """
-    # TODO: Consider checking the Array's target is a native char
     if not isinstance(array, objects.Array):
         raise TypeError("Array_to_string takes an Array of char")
 
@@ -127,7 +123,6 @@ def gather_contiguous_bytes_from_address(
         for address, length, _, _, _ in data_layer.mapping(
             offset=starting_address, length=count, ignore_errors=True
         ):
-            # we hit a swapped out page
             if last_address != address:
                 break
 
@@ -138,8 +133,6 @@ def gather_contiguous_bytes_from_address(
     elif starting_address + count < data_layer.maximum_address:
         data = data_layer.read(starting_address, count)
 
-    # if we were able to read from the first page, we want to try and construct the string
-    # if the first page fails -> throw exception
     if data:
         return data
     else:
@@ -169,16 +162,12 @@ def bytes_to_decoded_string(
     Finally, it returns this spliced string after its been decoded with the
         caller-specified encoding
     """
-    # this is the standard byte used to replace bad unicode characters
     unicode_replacement_char = "\ufffd"
 
-    # used to find the terminating byte
     termination_re = re.compile(f"{unicode_replacement_char}|\x00")
 
-    # run over the entire string, letting Python replace invalid characters
     full_decoded_string = data.decode(encoding=encoding, errors="replace")
 
-    # stop at the first terminating character or get the whole string if not found
     try:
         idx = termination_re.search(full_decoded_string).start()
     except AttributeError:
@@ -189,10 +178,8 @@ def bytes_to_decoded_string(
                 "return_truncated set to False and truncated string decoded."
             )
 
-    # cut at terminating byte, if found
     data = bytes(full_decoded_string[:idx], encoding=encoding)
 
-    # return with caller-specified encoding and errors
     return data.decode(encoding=encoding, errors=errors)
 
 
@@ -246,7 +233,6 @@ def array_of_pointers(
         raise TypeError(
             "Subtype must be a valid template (or string name of an object template)"
         )
-    # We have to clone the pointer class, or we'll be defining the pointer subtype for all future pointers
     subtype_pointer = context.symbol_space.get_type(
         symbol_table + constants.BANG + "pointer"
     ).clone()
@@ -308,7 +294,6 @@ def dynamically_sized_array_of_pointers(
  This means that there is a bug (e.g. smearing) with this array, or that it may contain valid entries past the iterator guard value.""",
         )
 
-    # Leverage the "Array" object instead of returning a Python list
     return array_of_pointers(
         array=array, count=new_count, subtype=subtype, context=context
     )

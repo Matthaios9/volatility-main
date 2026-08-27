@@ -1,6 +1,3 @@
-# This file is Copyright 2025 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import dataclasses
 import functools
 import logging
@@ -28,8 +25,6 @@ class KASConfig:
     relative_base_address: int
     _stext: int
 
-    # Usually not in VMCOREINFO, these are found during the bootstrap stage.
-    # If an ISF is available, they are fetched from there instead.
     markers_address: int = None
     addresses_address: int = None
     _sinittext: int = None
@@ -63,8 +58,6 @@ class KASConfig:
     def new_from_isf(cls, context, layer_name, module_name):
         vmlinux = context.modules[module_name]
 
-        # kallsyms_num_syms and kallsyms_markers types were updated from a unsigned long
-        # to unsigned int in 4.20 80ffbaa5b1bd98e80e3239a3b8cfda2da433009a
         num_syms_type_size = vmlinux.get_symbol("kallsyms_num_syms").type.size
         kernel_symbol_size = vmlinux.get_type("kernel_symbol").size
 
@@ -182,10 +175,6 @@ class KASSymbol(KASSymbolBasic):
         to indicate whether the object is exported. This code and Linux kernel follows
         the nm symbol type logic.
         """
-        # As per the "nm" man page:
-        # If lowercase, the symbol is usually local; if uppercase, the symbol is
-        # global (external). There are however a few lowercase symbols that are shown
-        # for special global symbols ("u", "v" and "w").
         if self.type:
             self.exported = bool(self.type.isupper() or self.type in ("u", "v", "w"))
         else:
@@ -198,13 +187,11 @@ class KASSymbol(KASSymbolBasic):
         Returns:
             A string with the type description.
         """
-        # If a symbol type exists with the original case, get it
         symbol_type_description = linux_constants.NM_TYPES_DESC.get(self.type, None)
         if symbol_type_description:
             return symbol_type_description
 
         if self.type:
-            # Otherwise, use the lowercase version
             symbol_type_description = linux_constants.NM_TYPES_DESC.get(
                 self.type.lower(), None
             )
@@ -224,21 +211,17 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
     _required_framework_version = (2, 19, 0)
     _version = (1, 0, 0)
 
-    # Internal kernel core constants
     _CORE_SUBSYSTEM_NAME = "core"
     _CORE_MODULE_NAME = "kernel"
 
-    # Internal module constants
     _MODULE_SUBSYSTEM_NAME = "module"
 
-    # Internal FTrace constants
     _FTRACE_SUBSYSTEM_NAME = "ftrace"
     _FTRACE_MODULE_SYM_TYPE = "T"
     _FTRACE_TRAMPOLINE_MODULE_NAME = "__builtin__ftrace"
     _FTRACE_TRAMPOLINE_SYM = "ftrace_trampoline"
     _FTRACE_TRAMPOLINE_SYM_TYPE = "t"
 
-    # Internal BPF constants
     _BPF_SUBSYSTEM_NAME = "bpf"
     _BPF_MODULE_NAME = "bpf"
     _BPF_SYM_TYPE = "t"
@@ -281,7 +264,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
             )
 
         layer = self._context.layers[self._layer_name]
-        # FIXME: The layer lacks this information. Could there be a better alternative?
         self._endian = "little" if layer._entry_format[0] == "<" else "big"
         self._long_size = layer.bits_per_register // 8
 
@@ -341,8 +323,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
 
     def _bootstrap(self) -> None:
         layer = self._context.layers[self._layer_name]
-        # kallsyms_num_syms and kallsyms_markers[] types were updated from a unsigned long
-        # to unsigned int in 4.20 80ffbaa5b1bd98e80e3239a3b8cfda2da433009a
         self._kallsyms_num_syms = self._read_int(
             self._kas_config.num_syms_address,
             self._kas_config.num_syms_type_size,
@@ -350,7 +330,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
         )
 
         if self._kas_config.relative_base_address:
-            # kernels >= 4.6
             self._kallsyms_relative_base = (
                 self._read_int(
                     self._kas_config.relative_base_address,
@@ -363,7 +342,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
         self._kallsyms_offsets_address = self._kas_config.offsets_address
         self._kallsyms_token_index_address = self._kas_config.token_index_address
 
-        # Preload the kallsyms_token_index array
         short_size = 2
         self._kallsyms_token_index = [
             self._read_int(
@@ -458,11 +436,8 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
         type_filters = tuple(kassymbolfilter.type for kassymbolfilter in filters)
 
         self._kallsyms_names_io.seek(offset)
-        # The compressed symbol length is in the first byte
         compressed_length = self._kallsyms_names_io.read_int(size=1)
         if compressed_length & 0x80 != 0:
-            # kernels >= 6.1 73bbb94466fd3f8b313eeb0b0467314a262dddb3
-            # MSB 1 means a 'big' symbol, we need an extra byte
             lower_byte = compressed_length
             upper_byte = self._kallsyms_names_io.read_int(size=1)
             compressed_length = (upper_byte << 7) | (lower_byte & 0x7F)
@@ -478,7 +453,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
             while token != "\x00":
                 if not sym_type:
                     sym_type = token
-                    # We got the symbol type, we can abort this immediatelly
                     if type_filters and sym_type not in type_filters:
                         abort_decompression = True
                         break
@@ -522,8 +496,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
         """
         layer = self._context.layers[self._layer_name]
         if self._kallsyms_offsets_address:
-            # kernels >= 4.6 - Addresses are relative to kallsyms_relative_base
-            # It assumes: CONFIG_KALLSYMS_BASE_RELATIVE=y and CONFIG_KALLSYMS_ABSOLUTE_PERCPU=y
             signed_int_size = 4
             sym_offset_ptr = self._kallsyms_offsets_address + (index * signed_int_size)
             sym_addr = self._read_int(sym_offset_ptr, signed_int_size, signed=True)
@@ -531,14 +503,10 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
                 return None
 
             if sym_addr < 0:
-                # Negative offsets are relative to kallsyms_relative_base - 1
                 return self._kallsyms_relative_base - 1 - sym_addr
 
-            # Positive offsets are absolute values
             return sym_addr & layer.address_mask
         elif self._kas_config.addresses_address:
-            # kernels < 4.6 - Addresses are absolute
-            # unsigned long kallsyms_addresses[]
             kallsyms_address = self._read_int(
                 self._kas_config.addresses_address + (index * self._long_size),
                 self._long_size,
@@ -567,10 +535,8 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
             else:
                 high = mid
 
-        # prevent accidental bleed through
         symbol_index = None
 
-        # Search for the first aliased symbol. *Aliased symbols* are symbols with the same address.
         while low:
             symbol_index = self._get_symbol_address_by_index(low - 1)
             if symbol_index is None:
@@ -587,7 +553,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
 
         symbol_end = 0
 
-        # Search for next non-aliased symbol.
         for idx in range(low + 1, self._kallsyms_num_syms):
             symbol_index = self._get_symbol_address_by_index(idx)
             if symbol_index is None:
@@ -597,13 +562,10 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
                 symbol_end = self._get_symbol_address_by_index(idx)
                 break
 
-        # pylint: disable=protected-access
-        # If no next symbol is found, we default to using the end of the section
         if not symbol_end:
             if self._is_kernel_inittext(address):
                 symbol_end = self._kas_config._einittext
             elif self._kas_config._end is not None:
-                # Assume CONFIG_KALLSYMS_ALL=y. Otherwise, symbol_end will be _etext
                 symbol_end = self._kas_config._end
             else:
                 symbol_end = self._kas_config._etext
@@ -622,7 +584,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
             Offset on the compressed stream
         """
 
-        # Use the nearest marker, placed every 256 positions
         kallsyms_markers_pos_ptr = (
             self._kas_config.markers_address
             + (index >> 8) * self._kas_config.markers_type_size
@@ -632,14 +593,9 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
         )
         name_addr = self._kas_config.names_address + kallsyms_markers_pos
 
-        # Scan symbols sequentially until the target. Each symbol uses a
-        # [<len>][<len> bytes of data] format, so we skip symbols by adding their length
-        # to the pointer value.
         for _ in range(index & 0xFF):
             compressed_length = self._read_int(name_addr, 1)
             if compressed_length & 0x80 != 0:
-                # kernels >= 6.1 73bbb94466fd3f8b313eeb0b0467314a262dddb3
-                # MSB 1 means a 'big' symbol, we need an extra byte
                 lower_byte = compressed_length
                 upper_byte = self._kallsyms_names_io.read_int(size=1)
                 compressed_length = (upper_byte << 7) | (lower_byte & 0x7F)
@@ -649,15 +605,12 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
         return name_addr - self._kas_config.names_address
 
     def _is_kernel_inittext(self, addr: int) -> bool:
-        # pylint: disable=protected-access
         if not (self._kas_config._sinittext and self._kas_config._einittext):
-            # We don't know
             return False
 
         return self._kas_config._sinittext <= addr < self._kas_config._einittext
 
     def _is_kernel_text(self, addr: int) -> bool:
-        # pylint: disable=protected-access
         return self._kas_config._stext <= addr < self._kas_config._etext
 
     def _is_core_ksym_addr(self, addr: int) -> bool:
@@ -765,7 +718,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
                 name, start_mod_ksymtab, stop_mod_ksymtab
             )
         else:
-            # Search the not GPL modules
             kernel_symbol = self._find_exported_symbol_in_range(
                 name,
                 self._kas_config.start_ksymtab,
@@ -803,7 +755,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
         if not sym_name:
             return None
 
-        # Normalize sym.st_value offset, which is an address pointing to the symbol value
         sym_address = elf_sym_obj.st_value & layer.address_mask
         sym_type = module.get_symbol_type(elf_sym_obj, elf_sym_index)
 
@@ -846,7 +797,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
 
         module = module or self._get_module_by_address(address)
         if not module:
-            # This may occur if the kernel lacks the mod_tree implementation.
             for (
                 cur_module,
                 minimum_address,
@@ -857,7 +807,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
                     break
 
         if not module:
-            # We couldn't find the module
             return None
 
         kassymbol = self._find_address_in_module_symbols(module, address)
@@ -882,7 +831,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
         Returns:
             The matching KASSymbol if found; otherwise, returns None
         """
-        # Before walking all the symbols, ensure the address belongs to this module
         module_boundaries = module.get_module_address_boundaries()
         if not module_boundaries:
             return None
@@ -930,7 +878,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
         """
 
         if self._kas_config.mod_tree:
-            # Kernel >= 5.19    58d208de3e8d87dbe196caf0b57cc58c7a3836ca
             mod_tree_address = self._kas_config.mod_tree
             vmlinux = self._context.modules[self._module_name]
             mod_tree = vmlinux.object(
@@ -940,7 +887,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
             )
             addr_min, addr_max = mod_tree.addr_min, mod_tree.addr_max
         elif self._kas_config.module_addr_min and self._kas_config.module_addr_max:
-            # 2.6.27 <= kernel < 5.19   3a642e99babe0617febb6f402e1e063479f489db
             kas_config = self._kas_config
             addr_min, addr_max = kas_config.module_addr_min, kas_config.module_addr_max
         else:
@@ -1173,7 +1119,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
                 if name and name != sym_name:
                     continue
 
-                # Normalize sym.st_value offset, which is an address pointing to the symbol value
                 sym_address = elf_sym_obj.st_value & layer.address_mask
                 sym_size = elf_sym_obj.st_size
                 sym_type = module.get_symbol_type(elf_sym_obj, elf_sym_idx)
@@ -1208,7 +1153,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
         if not (
             vmlinux.has_type("ftrace_mod_map") and vmlinux.has_type("ftrace_mod_func")
         ):
-            # kernel < 4.15 aba4b5c22cbac296f4081a0476d0c55828f135b4
             vollog.info(
                 "Unsupported Ftrace kallsyms implementation. Ignore this if it's a kernel < 4.15"
             )
@@ -1255,14 +1199,11 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
         Yields:
             KASSymbol objects
         """
-        # See kernel's ftrace_get_trampoline_kallsym()
         vmlinux = self._context.modules[self._module_name]
         if not vmlinux.has_type("ftrace_ops"):
-            # kernels < 2.6.27 16444a8a40d4c7b4f6de34af0cae1f76a4f6c901
             return None
 
         if not vmlinux.has_symbol("ftrace_ops_trampoline_list"):
-            # kernels < 5.9 fc0ea795f53c8d7040fa42471f74fe51d78d0834
             return None
 
         symbol_table_name = vmlinux.symbol_table_name
@@ -1309,13 +1250,10 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
         """
         vmlinux = self._context.modules[self._module_name]
         if vmlinux.has_type("bpf_ksym"):
-            # kernels >= 5.8
             list_type, list_head_member = "bpf_ksym", "lnode"
         elif vmlinux.has_type("bpf_prog_aux"):
-            # 3.18 <= kernels < 5.8
             list_type, list_head_member = "bpf_prog_aux", "ksym_lnode"
         else:
-            # kernels < 3.18
             vollog.info(
                 "Unsupported BPF kallsysms implementation. Don't worry if kernel < 3.18"
             )
@@ -1326,8 +1264,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
 
         layer = self._context.layers[self._layer_name]
 
-        # Even when bpf_jit_kallsyms is disabled (/proc/sys/net/core/bpf_jit_kallsyms = 0),
-        # this function will still be able to gather the symbols.
         try:
             bpf_kallsyms_list = vmlinux.object_from_symbol("bpf_kallsyms")
         except exceptions.SymbolError:
@@ -1338,15 +1274,12 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
 
         for elem in bpf_kallsyms_list.to_list(list_type_symname, list_head_member):
             try:
-                # See kernel's bpf_get_kallsym()
                 if list_type == "bpf_ksym":
-                    # kernels >= 5.8
                     bpf_ksym = elem
                     sym_name = utility.array_to_string(bpf_ksym.name)
                     sym_addr = bpf_ksym.start
                     sym_size = bpf_ksym.end - bpf_ksym.start
                 else:
-                    # list_type == "bpf_prog_aux" 3.18 <= kernels < 5.8
                     bpf_prog_aux = elem
                     bpf_prog = bpf_prog_aux.prog
                     sym_name = bpf_prog.get_name()
@@ -1356,8 +1289,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
             except exceptions.InvalidAddressException:
                 continue
 
-            # The following are also hardcoded in the Linux kernel
-            # see kernel's get_ksymbol_bpf(), bpf_get_kallsym() and BPF_SYM_ELF_TYPE
             module_name = self._BPF_MODULE_NAME
             sym_type = self._BPF_SYM_TYPE
             sym_addr &= layer.address_mask
@@ -1398,7 +1329,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
         vmlinux = self._context.modules[self._module_name]
 
         if vmlinux.has_type("bpf_ksym"):
-            # kernels >= 5.7 535911c80ad4f5801700e9d827a1985bbff41519
             bpf_ksym = self._find_bpf_ksym(address)
             if not bpf_ksym:
                 return None
@@ -1409,9 +1339,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
         elif vmlinux.has_type("latch_tree_root") and vmlinux.get_type(
             "bpf_prog_aux"
         ).has_member("ksym_tnode"):
-            # For 4.11 <= kernels < 5.7
-            # latch_tree_root was added in kernels 4.2 ade3f510f93a5613b672febe88eff8ea7f1c63b7
-            # BPF kallsyms support was added in kernels 4.11 74451e66d516c55e309e8d89a4a1e7596e46aacd
             bpf_prog = self._find_bpf_prog(address)
             if not bpf_prog:
                 return None
@@ -1420,7 +1347,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
             sym_name = bpf_prog.get_name()
             sym_size = symbol_end - symbol_start
         else:
-            # kernel < 4.11
             vollog.info(
                 "Unsupported BPF kallsyms implementation. Ignore this if it's a kernel < 4.11"
             )
@@ -1500,8 +1426,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
         if address < bpf_start:
             return -1
         elif address > bpf_end:
-            # Keep 'key > end' instead of 'key >= end'. This detects return addresses
-            # within the program when the final instruction in a stack trace is a call.
             return 1
         else:
             return 0
@@ -1552,7 +1476,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
         Returns:
             0: equal, >0: key is greater, <0: key is less than this bpf_prog
         """
-        #
         vmlinux = self._context.modules[self._module_name]
         layer = self._context.layers[self._layer_name]
         bpf_ksym = linux.LinuxUtilities.container_of(
@@ -1564,8 +1487,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
         if address < bpf_start:
             return -1
         elif address > bpf_end:
-            # Keep 'address > bpf_end' instead of 'address >= bpf_end'. This detects return
-            # addresses within the program when the final instruction in a stack trace is a call.
             return 1
         else:
             return 0
@@ -1582,7 +1503,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
             The matching KASSymbol if found, or None if no match is found.
         """
 
-        # Filter by address and return only the first matching result.
         for kassymbol in self._ftrace_mod_get_symbols(address):
             return kassymbol
 
@@ -1602,7 +1522,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
         Returns:
             A KASSymbol object
         """
-        # kernels < 6.2 60443c88f3a89fd303a9e8c0e84895910675c316
         current_offset = 0
         for sym_idx in range(self._kallsyms_num_syms):
             kassymbol, compressed_length = self._get_symbol(current_offset, sym_idx)
@@ -1618,7 +1537,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
         vmlinux = self._context.modules[self._module_name]
         symbol_table_name = vmlinux.symbol_table_name
         unsigned_char_symname = symbol_table_name + constants.BANG + "unsigned char"
-        # See 19bd8981dc2ee35fdc81ab1b0104b607c917d470: 3 bytes per index
         array_size = 3 * self._kallsyms_num_syms
         kallsyms_seqs_of_names = vmlinux.object(
             object_type="array",
@@ -1630,7 +1548,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
         return kallsyms_seqs_of_names
 
     def _get_symbol_seq(self, index: int) -> int:
-        # See 19bd8981dc2ee35fdc81ab1b0104b607c917d470
         bits = 3
         seq = 0
         for i in range(bits):
@@ -1644,7 +1561,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
         return kassymbolbasic
 
     def _lookup_name_index(self, name: str) -> Optional[int]:
-        # based on kallsyms_lookup_names
         high = self._kallsyms_num_syms - 1
         low = 0
 
@@ -1663,7 +1579,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
                 break
 
         if low > high:
-            # Not found
             return None
 
         low = mid
@@ -1688,7 +1603,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
         Returns:
             A KASSymbol object
         """
-        # kernels >= 6.2 60443c88f3a89fd303a9e8c0e84895910675c316
         index = self._lookup_name_index(name)
         if not index:
             return None
@@ -1723,7 +1637,6 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
         """
         for kassymbol in self.get_modules_symbols(name):
             if name == kassymbol.name:
-                # First match only
                 return kassymbol
         return None
 
@@ -1741,11 +1654,8 @@ class Kallsyms(interfaces.configuration.VersionableInterface):
             A KASSymbol object
         """
         if self._kas_config.seqs_of_names_address:
-            # kernels >= 6.2:
-            # 60443c88f3a89fd303a9e8c0e84895910675c316 and 19bd8981dc2ee35fdc81ab1b0104b607c917d470
             kassymbol = self._core_lookup_name_fast(name)
         else:
-            # kernels < 6.2
             kassymbol = self._core_lookup_name_slow(name)
 
         if kassymbol:

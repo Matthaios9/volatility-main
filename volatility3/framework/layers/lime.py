@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import struct
 from typing import Optional, Tuple
@@ -23,8 +20,6 @@ class LimeLayer(segmented.SegmentedLayer):
     MAGIC = 0x4C694D45
     VERSION = 1
 
-    # Magic[4], Version[4], Start[8], End[8], Reserved[8]
-    # XXX move this to a custom SymbolSpace?
     _header_struct = struct.Struct("<IIQQQ")
 
     def __init__(
@@ -32,7 +27,6 @@ class LimeLayer(segmented.SegmentedLayer):
     ) -> None:
         super().__init__(context, config_path, name)
 
-        # The base class loads the segments on initialization, but otherwise this must to get the right min/max addresses
 
     def _load_segments(self) -> None:
         base_layer = self._context.layers[self._base_layer]

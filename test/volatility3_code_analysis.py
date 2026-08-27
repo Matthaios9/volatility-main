@@ -174,9 +174,9 @@ class ModuleVisitor(NodeVisitor):
             node.module
             and node.module.startswith(
                 "volatility3."
-            )  # Give a pass to volatility3 module
+            )
             and node.module
-            != "volatility3.framework.constants._version"  # make an exception for this
+            != "volatility3.framework.constants._version"
         ):
             for name in node.names:
                 try:
@@ -363,7 +363,6 @@ def report_missing_requirements() -> Iterator[Tuple[str, UnrequiredVersionableUs
             "volatility3.framework.plugins", "volatility3.plugins"
         )
         try:
-            # import the module that we want to check
             plugin_module = importlib.import_module(modname)
 
         except ImportError as exc:

@@ -1,6 +1,3 @@
-# This file is Copyright 2024 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import datetime
 from typing import List, Tuple, Iterable
 
@@ -55,8 +52,6 @@ class Boottime(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface)
         time_namespace_ids = set()
         for task in pslist.PsList.list_tasks(context, vmlinux_module_name):
             time_namespace_id = task.get_time_namespace_id()
-            # If it cannot get the time namespace i.e. kernels < 5.6, this still works
-            # using None to just get the first tasks
             if time_namespace_id in time_namespace_ids:
                 continue
             time_namespace_ids.add(time_namespace_id)

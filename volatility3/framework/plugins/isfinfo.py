@@ -1,6 +1,3 @@
-# This file is Copyright 2020 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import json
 import logging
 import os
@@ -70,7 +67,6 @@ class IsfInfo(plugins.PluginInterface):
                         with zipfile.ZipFile(base_name, "r") as zfile:
                             for name in zfile.namelist():
                                 for extension in constants.ISF_EXTENSIONS:
-                                    # By ending with an extension (and therefore, not /), we should not return any directories
                                     if name.endswith(extension):
                                         yield (
                                             "jar:file:"
@@ -90,7 +86,6 @@ class IsfInfo(plugins.PluginInterface):
         else:
             file_list = list(self.list_all_isf_files())
 
-        # Filter the files
         filtered_list = []
         if not len(self.config["filter"]):
             filtered_list = file_list
@@ -111,7 +106,6 @@ class IsfInfo(plugins.PluginInterface):
                 return "Unknown"
 
         if self.config["live"]:
-            # Process the filtered list
             for entry in filtered_list:
                 num_types = num_enums = num_bases = num_symbols = 0
                 valid = "Unknown"
@@ -166,7 +160,6 @@ class IsfInfo(plugins.PluginInterface):
                     if json_hash and json_hash in schemas.cached_validations:
                         valid = "True (cached)"
                     if self.config["validate"]:
-                        # Even if we're not live, if we've been explicitly asked to validate, then do-so
                         with resources.ResourceAccessor().open(url=location) as fp:
                             try:
                                 data = json.load(fp)
@@ -187,7 +180,6 @@ class IsfInfo(plugins.PluginInterface):
                         ),
                     )
 
-    # Try to open the file, load it as JSON, read the data from it
 
     def run(self):
         return renderers.TreeGrid(

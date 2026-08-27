@@ -9,7 +9,6 @@ from volatility3.plugins.windows.registry import scheduled_tasks
 
 class TestActionsDecoding(unittest.TestCase):
     def test_decode_exe_action(self):
-        # fmt: off
         buf = struct.pack(
             "512B",
             *[
@@ -81,7 +80,7 @@ class TestActionsDecoding(unittest.TestCase):
         )
 
         try:
-            actions = scheduled_tasks.ActionSet.decode(buf).actions  # type: ignore
+            actions = scheduled_tasks.ActionSet.decode(buf).actions
             self.assertEqual(len(actions), 1)
             self.assertEqual(actions[0].action_type, scheduled_tasks.ActionType.Exe)
         except Exception:
@@ -99,7 +98,6 @@ class TestTriggersDecoding(unittest.TestCase):
         """
         buf = struct.pack(
             "1808B",
-            # fmt: off
             *[
                 0x17,
                 0x00,
@@ -1910,13 +1908,11 @@ class TestTriggersDecoding(unittest.TestCase):
                 0x00,
                 0x00,
             ],
-            # fmt: on
         )
         triggers = scheduled_tasks.TriggerSet.decode(buf)
         self.assertIsNotNone(triggers)
 
     def test_decode_triggers(self):
-        # fmt: off
         buf = struct.pack(
             "320B",
             *[
@@ -1962,7 +1958,6 @@ class TestTriggersDecoding(unittest.TestCase):
                 0x01, 0x48, 0x48, 0x48, 0x48, 0x48, 0x48, 0x48,
             ]
         )
-        # fmt: on
         triggers = scheduled_tasks.TriggerSet.decode(buf)
         self.assertIsNotNone(triggers)
         if not triggers:

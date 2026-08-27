@@ -1,6 +1,3 @@
-##
-## plugin for testing addition of threads scan support to poolscanner.py
-##
 import datetime
 import logging
 from typing import Callable, Dict, NamedTuple, Optional, Union, Tuple, Iterator
@@ -19,7 +16,6 @@ vollog = logging.getLogger(__name__)
 class ThrdScan(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
     """Scans for windows threads."""
 
-    # version 2.6.0 adds support for scanning for 'Ethread' structures by pool tags
     _required_framework_version = (2, 6, 0)
     _version = (2, 1, 0)
 
@@ -99,8 +95,8 @@ class ThrdScan(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface)
             thread_tid = ethread.Cid.UniqueThread
             thread_start_addr = ethread.StartAddress
             thread_win32start_addr = ethread.Win32StartAddress
-            thread_create_time = ethread.get_create_time()  # datetime.datetime object / volatility3.framework.renderers.UnparsableValue object
-            thread_exit_time = ethread.get_exit_time()  # datetime.datetime object / volatility3.framework.renderers.UnparsableValue object
+            thread_create_time = ethread.get_create_time()
+            thread_exit_time = ethread.get_exit_time()
 
             owner_proc = None
             if vads_cache is not None:
@@ -109,7 +105,6 @@ class ThrdScan(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface)
             vollog.debug(f"Thread invalid address {ethread.vol.offset:#x}")
             return None
 
-        # Filter junk PIDs
         if (
             ethread.Cid.UniqueProcess > windows_constants.MAX_PID
             or ethread.Cid.UniqueProcess == 0
@@ -117,7 +112,6 @@ class ThrdScan(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface)
         ):
             return None
 
-        # Get VAD mappings for valid non-system (PID 4) processes
         if (
             owner_proc
             and owner_proc.is_valid()
@@ -196,13 +190,10 @@ class ThrdScan(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface)
                 row_dict["ExitTime"],
             ) = row_data
 
-            # Skip threads with no creation time
-            # - mainly system process threads
             if not isinstance(row_dict["CreateTime"], datetime.datetime):
                 continue
             description = f"Thread: Tid {row_dict['TID']} in Pid {row_dict['PID']} (Offset {row_dict['Offset']})"
 
-            # yield created time, and if there is exit time, yield it too.
             yield (description, timeliner.TimeLinerType.CREATED, row_dict["CreateTime"])
             if isinstance(row_dict["ExitTime"], datetime.datetime):
                 yield (

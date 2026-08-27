@@ -1,6 +1,3 @@
-# This file is Copyright 2020 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import collections.abc
 import contextlib
@@ -27,7 +24,6 @@ from volatility3.framework.symbols.windows.extensions import pool
 vollog = logging.getLogger(__name__)
 
 
-# Keep these in a basic module, to prevent import cycles when symbol providers require them
 
 
 class KSYSTEM_TIME(objects.StructType):
@@ -49,7 +45,6 @@ class MMVAD_SHORT(objects.StructType):
     def get_tag(self):
         vad_address = self.vol.offset
 
-        # the offset is different on 32 and 64 bits
         symbol_table_name = self.vol.type_name.split(constants.BANG)[0]
         if not symbols.symbol_table_is_64bit(
             context=self._context, symbol_table_name=symbol_table_name
@@ -59,7 +54,6 @@ class MMVAD_SHORT(objects.StructType):
             vad_address -= 12
 
         try:
-            # TODO: instantiate a _POOL_HEADER and return PoolTag
             bytesobj = self._context.object(
                 symbol_table_name + constants.BANG + "bytes",
                 layer_name=self.vol.layer_name,
@@ -79,7 +73,6 @@ class MMVAD_SHORT(objects.StructType):
         looking up the pool tag for the structure and then casting into a new
         object."""
 
-        # TODO: this is an arbitrary limit chosen based on past observations
         if depth > 100:
             vollog.log(
                 constants.LOGLEVEL_VVV, "Vad tree is too deep, something went wrong!"
@@ -103,12 +96,8 @@ class MMVAD_SHORT(objects.StructType):
         elif tag is not None and tag.startswith("Vad"):
             target = "_MMVAD"
         elif depth == 0:
-            # the root node at depth 0 is allowed to not have a tag
-            # but we still want to continue and access its right & left child
             target = None
         else:
-            # any node other than the root that doesn't have a recognized tag
-            # is just garbage and we skip the node entirely
             vollog.log(
                 constants.LOGLEVEL_VVV,
                 f"Skipping VAD at {self.vol.offset} depth {depth} with tag {tag}",
@@ -150,14 +139,12 @@ class MMVAD_SHORT(objects.StructType):
         elif self.has_member("Right"):
             return self.Right
 
-        # this is for windows 8 and 10
         elif self.has_member("VadNode"):
             if self.VadNode.has_member("RightChild"):
                 return self.VadNode.RightChild
             if self.VadNode.has_member("Right"):
                 return self.VadNode.Right
 
-        # also for windows 8 and 10
         elif self.has_member("Core"):
             if self.Core.has_member("VadNode"):
                 if self.Core.VadNode.has_member("RightChild"):
@@ -174,14 +161,12 @@ class MMVAD_SHORT(objects.StructType):
 
         elif self.has_member("Left"):
             return self.Left
-        # this is for windows 8 and 10
         elif self.has_member("VadNode"):
             if self.VadNode.has_member("LeftChild"):
                 return self.VadNode.LeftChild
             if self.VadNode.has_member("Left"):
                 return self.VadNode.Left
 
-        # also for windows 8 and 10
         elif self.has_member("Core"):
             if self.Core.has_member("VadNode"):
                 if self.Core.VadNode.has_member("LeftChild"):
@@ -194,15 +179,12 @@ class MMVAD_SHORT(objects.StructType):
     def get_parent(self):
         """Get the VAD's parent member."""
 
-        # this is for xp and 2003
         if self.has_member("Parent"):
             return self.Parent
 
-        # this is for vista through windows 7
         elif self.has_member("u1") and self.u1.has_member("Parent"):
             return self.u1.Parent & ~0x3
 
-        # this is for windows 8 and 10
         elif self.has_member("VadNode"):
             if self.VadNode.has_member("u1"):
                 return self.VadNode.u1.Parent & ~0x3
@@ -210,7 +192,6 @@ class MMVAD_SHORT(objects.StructType):
             elif self.VadNode.has_member("ParentValue"):
                 return self.VadNode.ParentValue & ~0x3
 
-        # also for windows 8 and 10
         elif self.has_member("Core"):
             if self.Core.VadNode.has_member("u1"):
                 return self.Core.VadNode.u1.Parent & ~0x3
@@ -356,11 +337,9 @@ class MMVAD(MMVAD_SHORT):
         file_name = renderers.NotApplicableValue()
 
         with contextlib.suppress(exceptions.InvalidAddressException):
-            # this is for xp and 2003
             if self.has_member("ControlArea"):
                 filename_obj = self.ControlArea.FilePointer.FileName
 
-            # this is for vista through windows 7
             else:
                 filename_obj = (
                     self.Subsection.ControlArea.FilePointer.dereference()
@@ -387,7 +366,6 @@ class EX_FAST_REF(objects.StructType):
                 f"Invalid symbol table name syntax (no {constants.BANG} found)"
             )
 
-        # the mask value is different on 32 and 64 bits
         symbol_table_name = self.vol.type_name.split(constants.BANG)[0]
         if not symbols.symbol_table_is_64bit(
             context=self._context, symbol_table_name=symbol_table_name
@@ -410,7 +388,7 @@ class DEVICE_OBJECT(objects.StructType, pool.ExecutiveObject):
     def get_device_name(self) -> str:
         """Get device's name from the object header."""
         header = self.get_object_header()
-        return header.NameInfo.Name.String  # type: ignore
+        return header.NameInfo.Name.String
 
     def get_attached_devices(
         self,
@@ -442,7 +420,7 @@ class DRIVER_OBJECT(objects.StructType, pool.ExecutiveObject):
     def get_driver_name(self) -> str:
         """Get driver's name from the object header."""
         header = self.get_object_header()
-        return header.NameInfo.Name.String  # type: ignore
+        return header.NameInfo.Name.String
 
     def get_devices(self) -> Generator[interfaces.objects.ObjectInterface, None, None]:
         """Enumerate the driver's device objects"""
@@ -475,7 +453,7 @@ class OBJECT_SYMBOLIC_LINK(objects.StructType, pool.ExecutiveObject):
 
     def get_link_name(self) -> str:
         header = self.get_object_header()
-        return header.NameInfo.Name.String  # type: ignore
+        return header.NameInfo.Name.String
 
     def is_valid(self) -> bool:
         """Determine if the object is valid."""
@@ -499,8 +477,6 @@ class FILE_OBJECT(objects.StructType, pool.ExecutiveObject):
             renderers.UnreadableValue()
         )
 
-        # this pointer needs to be checked against native_layer_name because the object may
-        # be instantiated from a primary (virtual) layer or a memory (physical) layer.
         if self._context.layers[self.vol.native_layer_name].is_valid(self.DeviceObject):
             with contextlib.suppress(ValueError):
                 name = f"\\Device\\{self.DeviceObject.get_device_name()}"
@@ -511,7 +487,6 @@ class FILE_OBJECT(objects.StructType, pool.ExecutiveObject):
         return name
 
     def access_string(self):
-        ## Make a nicely formatted ACL string
         return (
             ("R" if self.ReadAccess else "-")
             + ("W" if self.WriteAccess else "-")
@@ -532,7 +507,7 @@ class KMUTANT(objects.StructType, pool.ExecutiveObject):
     def get_name(self) -> str:
         """Get the object's name from the object header."""
         header = self.get_object_header()
-        return header.NameInfo.Name.String  # type: ignore
+        return header.NameInfo.Name.String
 
 
 class ETHREAD(objects.StructType, pool.ExecutiveObject):
@@ -542,18 +517,15 @@ class ETHREAD(objects.StructType, pool.ExecutiveObject):
         """Determine if the object is valid."""
 
         try:
-            # validation by TID:
-            if self.Cid.UniqueThread % 4 != 0:  # NT tids are divisible by 4
+            if self.Cid.UniqueThread % 4 != 0:
                 return False
 
-            # validation by PID of parent process:
             if self.Cid.UniqueProcess % 4 != 0:
                 return False
 
-            # validation by thread creation time:
             if (
                 self.Cid.UniqueProcess != 4
-            ):  # The System process (PID 4) has no create time
+            ):
                 ctime = self.get_create_time()
                 if not isinstance(ctime, datetime.datetime):
                     return False
@@ -565,13 +537,11 @@ class ETHREAD(objects.StructType, pool.ExecutiveObject):
         except exceptions.InvalidAddressException:
             return False
 
-        # passed all validations
         return True
 
     def get_create_time(
         self,
     ) -> Union[datetime.datetime, interfaces.renderers.BaseAbsentValue]:
-        # For Windows XPs
         if self.has_member("ThreadsProcess"):
             return conversion.wintime_to_datetime(self.CreateTime.QuadPart >> 3)
         return conversion.wintime_to_datetime(self.CreateTime.QuadPart)
@@ -584,10 +554,8 @@ class ETHREAD(objects.StructType, pool.ExecutiveObject):
     def owning_process(self) -> "EPROCESS":
         """Return the EPROCESS that owns this thread."""
 
-        # For Windows XPs
         if self.has_member("ThreadsProcess"):
             return self.ThreadsProcess.dereference().cast("_EPROCESS")
-        # For Windows Vista and later versions
         elif self.has_member("Tcb") and self.Tcb.has_member("Process"):
             return self.Tcb.Process.dereference().cast("_EPROCESS")
         else:
@@ -623,12 +591,7 @@ class UNICODE_STRING(objects.StructType):
     """A class for Windows unicode string structures."""
 
     def get_string(self) -> interfaces.objects.ObjectInterface:
-        # We explicitly do *not* catch errors here, we allow an exception to be thrown
-        # (otherwise there's no way to determine anything went wrong)
-        # It's up to the user of this method to catch exceptions
 
-        # We manually construct an object rather than casting a dereferenced pointer in case
-        # the buffer length is 0 and the pointer is a NULL pointer
         return self._context.object(
             self.vol.type_name.split(constants.BANG)[0] + constants.BANG + "string",
             layer_name=self.Buffer.vol.native_layer_name,
@@ -684,14 +647,12 @@ class EPROCESS(generic.GenericIntelProcess, pool.ExecutiveObject):
             if not name or len(name) == 0 or name[0] == "\x00":
                 return False
 
-            # The System/PID 4 process has no create time
             if not (str(name) == "System" and self.UniqueProcessId == 4):
                 if self.CreateTime.QuadPart == 0:
                     return False
 
                 ctime = self.get_create_time()
                 if not isinstance(ctime, datetime.datetime):
-                    # A process must have a creation time
                     return False
 
                 current_year = datetime.datetime.now().year
@@ -703,12 +664,9 @@ class EPROCESS(generic.GenericIntelProcess, pool.ExecutiveObject):
                     if not (1998 < etime.year < current_year + 10):
                         return False
 
-                    # Exit time, if available, must be after the creation time
-                    # At this point, we are sure both are datetimes, so let's compare them
                     if ctime > etime:
                         return False
 
-            # NT pids are divisible by 4
             if (
                 self.UniqueProcessId % 4 != 0
                 or self.UniqueProcessId == 0
@@ -716,7 +674,6 @@ class EPROCESS(generic.GenericIntelProcess, pool.ExecutiveObject):
             ):
                 return False
 
-            # check for all 0s besides the PCID entries
             if isinstance(self.Pcb.DirectoryTableBase, objects.Array):
                 dtb = self.Pcb.DirectoryTableBase.cast("pointer")
             else:
@@ -725,12 +682,10 @@ class EPROCESS(generic.GenericIntelProcess, pool.ExecutiveObject):
             if dtb == 0:
                 return False
 
-            # check for all 0s besides the PCID entries
             if dtb & ~0xFFF == 0:
                 return False
 
-            # Quick smear test on thread Flink and Blink
-            kernel = 0x80000000  # Yes, it's a quick test
+            kernel = 0x80000000
             list_head = self.ThreadListHead
             if list_head.Flink < kernel or list_head.Blink < kernel:
                 return False
@@ -749,12 +704,10 @@ class EPROCESS(generic.GenericIntelProcess, pool.ExecutiveObject):
         parent_layer = self._context.layers[self.vol.layer_name]
 
         if not isinstance(parent_layer, intel.Intel):
-            # We can't get bits_per_register unless we're an intel space (since that's not defined at the higher layer)
             raise TypeError(
                 "Parent layer is not a translation layer, unable to construct process layer"
             )
 
-        # Presumably for 64-bit systems, the DTB is defined as an array, rather than an unsigned long long
         dtb: int = 0
         if isinstance(self.Pcb.DirectoryTableBase, objects.Array):
             dtb = self.Pcb.DirectoryTableBase.cast("unsigned long long")
@@ -765,7 +718,6 @@ class EPROCESS(generic.GenericIntelProcess, pool.ExecutiveObject):
         if preferred_name is None:
             preferred_name = self.vol.layer_name + f"_Process{self.UniqueProcessId}"
 
-        # Add the constructed layer and return the name
         return self._add_process_layer(
             self._context, dtb, config_prefix, preferred_name
         )
@@ -777,8 +729,6 @@ class EPROCESS(generic.GenericIntelProcess, pool.ExecutiveObject):
                 f"Invalid symbol table name syntax (no {constants.BANG} found)"
             )
 
-        # add_process_layer can raise InvalidAddressException.
-        # if that happens, we let the exception propagate upwards
         proc_layer_name = self.add_process_layer()
 
         proc_layer = self._context.layers[proc_layer_name]
@@ -802,42 +752,30 @@ class EPROCESS(generic.GenericIntelProcess, pool.ExecutiveObject):
                 f"Invalid symbol table name syntax (no {constants.BANG} found)"
             )
 
-        # add_process_layer can raise InvalidAddressException.
-        # if that happens, we let the exception propagate upwards
         proc_layer_name = self.add_process_layer()
         proc_layer = self._context.layers[proc_layer_name]
 
-        # Determine if process is running under WOW64.
         if self.get_is_wow64():
             proc = self.get_wow_64_process()
         else:
             return None
-        # Confirm WoW64Process points to a valid process address
         if not proc_layer.is_valid(proc):
             raise exceptions.InvalidAddressException(
                 proc_layer_name, proc, f"Invalid Wow64Process address at {self.Peb:0x}"
             )
 
-        # Leverage the context of existing symbol table to help configure
-        # a new symbol table for 32-bit types
         sym_table = self.get_symbol_table_name()
         config_path = self._context.symbol_space[sym_table].config_path
 
-        # Load the 32-bit types into a new symbol space
-        # We use the WindowsKernelIntermedSymbols class to make
-        # sure we get all the object helpers. For example, traversing
-        # linked-lists.
         self._32bit_table_name = windows.WindowsKernelIntermedSymbols.create(
             self._context, config_path, "windows", "wow64"
         )
 
-        # windows 10
         if self._context.symbol_space.has_type(
             sym_table + constants.BANG + "_EWOW64PROCESS"
         ):
             offset = proc.Peb
 
-        # vista sp0-sp1 and 2003 sp1-sp2
         elif self._context.symbol_space.has_type(
             sym_table + constants.BANG + "_WOW64_PROCESS"
         ):
@@ -887,7 +825,6 @@ class EPROCESS(generic.GenericIntelProcess, pool.ExecutiveObject):
 
         for peb in pebs:
             sym_table = self.get_symbol_table_name()
-            # Fixes #1636
             try:
                 peb.Ldr
             except exceptions.InvalidAddressException:
@@ -900,10 +837,6 @@ class EPROCESS(generic.GenericIntelProcess, pool.ExecutiveObject):
                 f"{sym_table}{constants.BANG}" + "_LDR_DATA_TABLE_ENTRY", link_member
             ):
                 try:
-                    # Several samples in testing crashed from DLLs being returned
-                    # where DllBase was on the next page and that page was not in memory
-                    # Not being able to retrieve the base makes the entry pretty useless
-                    # So we enforce here its presence
                     ldr.DllBase
                     yield ldr
                 except exceptions.InvalidAddressException:
@@ -970,15 +903,6 @@ class EPROCESS(generic.GenericIntelProcess, pool.ExecutiveObject):
                     if session.has_member("SessionId"):
                         return session.SessionId
                 except exceptions.SymbolError:
-                    # In Windows 11 24H2, the _MM_SESSION_SPACE type was
-                    # replaced with _PSP_SESSION_SPACE, and the kernel PDB
-                    # doesn't contain information about its members (otherwise,
-                    # we would just fall back to the new type). However, it
-                    # appears to be, for our purposes, functionally identical
-                    # to the _MM_SESSION_SPACE. Because _MM_SESSION_SPACE
-                    # stores its session ID at offset 8 as an unsigned long, we
-                    # create an unsigned long at that offset and use that
-                    # instead.
                     session_id = ntkrnlmp.object(
                         object_type="unsigned long",
                         offset=self.Session + 8,
@@ -1021,16 +945,13 @@ class EPROCESS(generic.GenericIntelProcess, pool.ExecutiveObject):
         return False
 
     def get_vad_root(self):
-        # windows 8 and 2012 (_MM_AVL_TABLE)
         if self.VadRoot.has_member("BalancedRoot"):
             return self.VadRoot.BalancedRoot
 
-        # windows 8.1 and windows 10 (_RTL_AVL_TREE)
         elif self.VadRoot.has_member("Root"):
-            return self.VadRoot.Root.dereference()  # .cast("_MMVAD")
+            return self.VadRoot.Root.dereference()
 
         else:
-            # windows xp and 2003
             return self.VadRoot.dereference().cast("_MMVAD")
 
     def environment_variables(self):
@@ -1047,7 +968,7 @@ class EPROCESS(generic.GenericIntelProcess, pool.ExecutiveObject):
             block = self.get_peb().ProcessParameters.Environment
             try:
                 block_size = self.get_peb().ProcessParameters.EnvironmentSize
-            except AttributeError:  # Windows XP
+            except AttributeError:
                 block_size = self.get_peb().ProcessParameters.Length
             envars = (
                 context.layers[process_space]
@@ -1056,17 +977,16 @@ class EPROCESS(generic.GenericIntelProcess, pool.ExecutiveObject):
                 .split("\x00")[:-1]
             )
         except exceptions.InvalidAddressException:
-            return  # Generation finished
+            return
 
         for envar in envars:
             split_index = envar.find("=")
             env = envar[:split_index]
             var = envar[split_index + 1 :]
 
-            # Exclude parse problem with some types of env
             if env and var:
                 yield env, var
-        return  # Generation finished
+        return
 
 
 class LIST_ENTRY(objects.StructType, collections.abc.Iterable):
@@ -1164,10 +1084,8 @@ class TOKEN(objects.StructType):
             for sid_and_attr in UserAndGroups:
                 try:
                     sid = sid_and_attr.Sid.dereference().cast("_SID")
-                    # catch invalid pointers (UserAndGroupCount is too high)
                     if sid is None:
                         return None
-                    # this mimics the windows API IsValidSid
                     if sid.Revision & 0xF != 1 or sid.SubAuthorityCount > 15:
                         return None
                     id_auth = ""
@@ -1199,9 +1117,8 @@ class TOKEN(objects.StructType):
                     bool(self.Privileges.Enabled & (2**priv_index)),
                     bool(self.Privileges.EnabledByDefault & (2**priv_index)),
                 )
-        except AttributeError:  # Windows XP
+        except AttributeError:
             if self.PrivilegeCount < 1024:
-                # This is a pointer to an array of _LUID_AND_ATTRIBUTES
                 for luid in self.Privileges.dereference().cast(
                     "array",
                     count=self.PrivilegeCount,
@@ -1209,7 +1126,6 @@ class TOKEN(objects.StructType):
                         self.get_symbol_table_name()
                     ].get_type("_LUID_AND_ATTRIBUTES"),
                 ):
-                    # The Attributes member is a flag
                     enabled = luid.Attributes & 2 != 0
                     default = luid.Attributes & 1 != 0
                     yield luid.Luid.LowPart, True, enabled, default
@@ -1355,24 +1271,17 @@ class CONTROL_AREA(objects.StructType):
     def is_valid(self) -> bool:
         """Determine if the object is valid."""
         try:
-            # The Segment.ControlArea should point back to this object
             if self.Segment.ControlArea != self.vol.offset:
                 return False
 
-            # The SizeOfSegment should match the total PTEs multiplied by a default page size
             if self.Segment.SizeOfSegment != (
                 self.Segment.TotalNumberOfPtes * self.PAGE_SIZE
             ):
                 return False
 
-            # The first SubsectionBase should not be page aligned
-            # subsection = self.get_subsection()
-            # if subsection.SubsectionBase & self.PAGE_MASK == 0:
-            #    return False
         except exceptions.InvalidAddressException:
             return False
 
-        # True if everything else passes
         return True
 
     def get_subsection(self) -> interfaces.objects.ObjectInterface:
@@ -1411,16 +1320,10 @@ class CONTROL_AREA(objects.StructType):
         )
         is_pae = self._context.layers[self.vol.layer_name].metadata.get("pae", False)
 
-        # the sector_size is used as a multiplier to the StartingSector
-        # within each _SUBSECTION. ImageSectionObjects use a multiplier
-        # of 0x200 corresponding to sector alignment on disk,
-        # while DataSectionObjects use a multiplier of 0x1000 corresponding
-        # to the size of a page
         sector_size = 0x200
         if self.u.Flags.Image != 1:
             sector_size = 0x1000
 
-        # This is a null-terminated single-linked list.
         while subsection != 0:
             try:
                 if subsection.ControlArea != self.vol.offset:
@@ -1428,13 +1331,9 @@ class CONTROL_AREA(objects.StructType):
             except exceptions.InvalidAddressException:
                 break
 
-            # The offset into the file is stored implicitly based on the PTE location within the Subsection.
             starting_sector = subsection.StartingSector
             subsection_offset = starting_sector * sector_size
 
-            # Similar to the check in is_valid(), make sure the SubsectionBase is not page aligned.
-            # if subsection.SubsectionBase & self.PAGE_MASK == 0:
-            #    break
 
             ptecount = 0
             while ptecount < subsection.PtesInSubsection:
@@ -1447,8 +1346,6 @@ class CONTROL_AREA(objects.StructType):
                     ptecount += 1
                     continue
 
-                # First we check if the entry is valid. If so, then we get the physical offset.
-                # The valid entries are actually handled by the hardware.
                 if mmpte.u.Hard.Valid == 1:
                     physoffset = mmpte.u.Hard.PageFrameNumber << 12
                     yield physoffset, file_offset, self.PAGE_SIZE
@@ -1459,20 +1356,13 @@ class CONTROL_AREA(objects.StructType):
                             mmpte.u.Subsect.SubsectionAddressHigh << 7
                         ) | (mmpte.u.Subsect.SubsectionAddressLow << 3)
 
-                # If the entry is not a valid physical address then see if it is in transition.
                 elif mmpte.u.Trans.Transition == 1:
-                    # TODO: Fix appropriately in a future release.
-                    # Currently just a temporary workaround to deal with custom bit flag
-                    # in the PFN field for pages in transition state.
-                    # See https://github.com/volatilityfoundation/volatility3/pull/475
                     physoffset = (mmpte.u.Trans.PageFrameNumber & ((1 << 33) - 1)) << 12
 
                     yield physoffset, file_offset, self.PAGE_SIZE
 
-                # Go to the next PTE entry
                 ptecount += 1
 
-            # Go to the next Subsection in the single-linked list
             subsection = subsection.NextSubsection
 
 
@@ -1482,9 +1372,6 @@ class VACB(objects.StructType):
     FILEOFFSET_MASK = 0xFFFFFFFFFFFF0000
 
     def get_file_offset(self) -> int:
-        # The FileOffset member of VACB is used to denote the offset within the file where the
-        # view begins. Since all views are 256 KB in size, the bottom 16 bits are used to
-        # store the number of references to the view.
         return self.Overlay.FileOffset.QuadPart & self.FILEOFFSET_MASK
 
 
@@ -1537,7 +1424,6 @@ class SHARED_CACHE_MAP(objects.StructType):
             symbol_table_name + constants.BANG + "pointer"
         )
 
-        # Create an array of 128 entries for the VACB index array
         vacb_array = self._context.object(
             object_type=symbol_table_name + constants.BANG + "array",
             layer_name=self.vol.layer_name,
@@ -1546,9 +1432,7 @@ class SHARED_CACHE_MAP(objects.StructType):
             subtype=pointer_type,
         )
 
-        # Iterate through the entries
         for counter in range(self.VACB_ARRAY):
-            # Check if the VACB entry is in use
             if not vacb_array[counter]:
                 continue
 
@@ -1560,7 +1444,6 @@ class SHARED_CACHE_MAP(objects.StructType):
             if vacb_obj.SharedCacheMap == self.vol.offset:
                 self.save_vacb(vacb_obj, vacb_list)
             else:
-                # Process the next level of the multi-level array
                 vacb_list = self.process_index_array(
                     vacb_array[counter], level + 1, limit, vacb_list
                 )
@@ -1582,47 +1465,30 @@ class SHARED_CACHE_MAP(objects.StructType):
         vacb_list = []
         section_size = self.SectionSize.QuadPart
 
-        # Determine the number of VACBs within the cache (nonpaged). each VACB
-        # represents a 256-KB view in the system cache.
         full_blocks = section_size // self.VACB_BLOCK
         left_over = section_size % self.VACB_BLOCK
 
-        # As an optimization, the shared cache map object contains a VACB index array of four entries.
-        # The VACB index arrays are arrays of pointers to VACBs, that track which views of a given file
-        # are mapped in the cache. For example, the first entry in the VACB index array refers to the first
-        # 256 KB of the file. The InitialVacbs can describe a file up to 1 MB (4xVACB).
         iterval = 0
         while (iterval < full_blocks) and (full_blocks <= 4):
             vacb_obj = self.InitialVacbs[iterval]
             with contextlib.suppress(exceptions.InvalidAddressException):
-                # Make sure that the SharedCacheMap member of the VACB points back to the parent object.
                 if vacb_obj.SharedCacheMap == self.vol.offset:
                     self.save_vacb(vacb_obj, vacb_list)
             iterval += 1
 
-        # We also have to account for the spill over data that is not found in the full blocks.
-        # The first case to consider is when the spill over is still in InitialVacbs.
         if (left_over > 0) and (full_blocks < 4):
             vacb_obj = self.InitialVacbs[iterval]
             if vacb_obj.SharedCacheMap == self.vol.offset:
                 self.save_vacb(vacb_obj, vacb_list)
 
-        # If the file is larger than 1 MB, a separate VACB index array needs to be allocated.
-        # This is based on how many 256 KB blocks would be required for the size of the file.
-        # This newly allocated VACB index array is found through the Vacbs member of SHARED_CACHE_MAP.
         vacb_obj = self.Vacbs
 
-        # Note: avoid calling is_valid() here, since self.Vacbs is a pointer to a pointer
         if not vacb_obj:
             return vacb_list
 
-        # There are a number of instances where the initial value in InitialVacb will also be the fist
-        # entry in Vacbs. Thus we ignore, since it was already processed. It is possible to just
-        # process again as the file offset is specified for each VACB.
         if self.InitialVacbs[0].vol.offset == vacb_obj:
             return vacb_list
 
-        # If the file is less than 32 MB than it can be found in a single level VACB index array.
         symbol_table_name = self.get_symbol_table_name()
         pointer_type = self._context.symbol_space.get_type(
             symbol_table_name + constants.BANG + "pointer"
@@ -1638,9 +1504,6 @@ class SHARED_CACHE_MAP(objects.StructType):
                     offset=array_head + (counter * size_of_pointer),
                 )
 
-                # If we find a zero entry, then we proceed to the next one. If the entry is zero,
-                # then the view is not mapped and we skip. We do not pad because we use the
-                # FileOffset to seek to the correct offset in the file.
                 if not vacb_entry:
                     continue
 
@@ -1666,20 +1529,14 @@ class SHARED_CACHE_MAP(objects.StructType):
                 if vacb.SharedCacheMap == self.vol.offset:
                     self.save_vacb(vacb, vacb_list)
 
-            # The file is less than 32 MB, so we can stop processing.
             return vacb_list
 
-        # If we get to this point, then we know that the SectionSize is greater than
-        # VACB_SIZE_OF_FIRST_LEVEL (32 MB). Then we have a "sparse" multilevel index
-        # array where each VACB index array is made up of 128 entries. We no
-        # longer assume the data is sequential. (Log2 (32 MB) - 18)/7
         level_depth = math.ceil(math.log(section_size, 2))
         level_depth = (level_depth - self.VACB_OFFSET_SHIFT) / self.VACB_LEVEL_SHIFT
         level_depth = math.ceil(level_depth)
         limit_depth = level_depth
 
         if section_size > self.VACB_SIZE_OF_FIRST_LEVEL:
-            # Create an array of 128 entries for the VACB index array.
             vacb_array = self._context.object(
                 object_type=symbol_table_name + constants.BANG + "array",
                 layer_name=self.vol.layer_name,
@@ -1688,8 +1545,6 @@ class SHARED_CACHE_MAP(objects.StructType):
                 subtype=pointer_type,
             )
 
-            # Walk the array and if any entry points to the shared cache map object then we extract it.
-            # Otherwise, if it is non-zero, then traverse to the next level.
             for counter in range(self.VACB_ARRAY):
                 if not vacb_array[counter]:
                     continue
@@ -1702,9 +1557,6 @@ class SHARED_CACHE_MAP(objects.StructType):
                 if vacb.SharedCacheMap == self.vol.offset:
                     self.save_vacb(vacb, vacb_list)
                 else:
-                    # Process the next level of the multi-level array. We set the limit_depth to be
-                    # the depth of the tree as determined from the size and we initialize the
-                    # current level to 2.
                     vacb_list = self.process_index_array(
                         vacb_array[counter], 2, limit_depth, vacb_list
                     )

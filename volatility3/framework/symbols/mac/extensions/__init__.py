@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import contextlib
 import functools
 import logging
@@ -36,13 +33,11 @@ class proc(generic.GenericIntelProcess):
         try:
             dtb = self.get_task().map.pmap.pm_cr3
         except exceptions.InvalidAddressException:
-            # Bail out because we couldn't find the DTB
             return None
 
         if preferred_name is None:
             preferred_name = self.vol.layer_name + f"_Process{self.p_pid}"
 
-        # Add the constructed layer and return the name
         return self._add_process_layer(
             self._context, dtb, config_prefix, preferred_name
         )
@@ -71,7 +66,6 @@ class proc(generic.GenericIntelProcess):
                 )
                 break
 
-            # ZP_POISON value used to catch programming errors
             if (
                 current_map.links.start == 0xDEADBEEFDEADBEEF
                 or current_map.links.end == 0xDEADBEEFDEADBEEF
@@ -82,12 +76,6 @@ class proc(generic.GenericIntelProcess):
             seen.add(current_map.vol.offset)
             current_map = current_map.links.next
 
-    ######
-    # ikelos: this breaks with multi threading on, but works with it disabled
-    # with multi threading on, it throws that same error about v4 pickle stuff that linux originally did
-    # the fix for linux was to call int() so that we were not returning vol objects.
-    # I call int() on these and the code works nearly 1-1 with the linux one so I am very confused
-    ######
     def get_process_memory_sections(
         self,
         context: interfaces.context.ContextInterface,
@@ -285,7 +273,6 @@ class vm_map_entry(objects.StructType):
         if self.is_sub_map == 1:
             return "sub_map"
 
-        # based on find_vnode_object
         vnode_object = self.get_object().get_map_object()
         if vnode_object == 0:
             return None
@@ -533,7 +520,6 @@ class ifnet(objects.StructType):
         return val
 
 
-# this is used for MAC addresses
 class sockaddr_dl(objects.StructType):
     def __str__(self):
         ret = ""
@@ -562,17 +548,17 @@ class sockaddr(objects.StructType):
         ip = ""
 
         family = self.sa_family
-        if family == 2:  # AF_INET
+        if family == 2:
             addr_in = self.cast("sockaddr_in")
             ip = conversion.convert_ipv4(addr_in.sin_addr.s_addr)
 
-        elif family == 30:  # AF_INET6
+        elif family == 30:
             addr_in6 = self.cast("sockaddr_in6")
             ip = conversion.convert_ipv6(
                 addr_in6.sin6_addr.member(attr="__u6_addr").member(attr="__u6_addr32")
             )
 
-        elif family == 18:  # AF_LINK
+        elif family == 18:
             addr_dl = self.cast("sockaddr_dl")
             ip = str(addr_dl)
 

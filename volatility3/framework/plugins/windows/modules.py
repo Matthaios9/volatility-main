@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import logging
 from typing import Generator, Iterable, List, Optional, Dict, Tuple
 
@@ -19,7 +16,6 @@ class Modules(interfaces.plugins.PluginInterface):
 
     _required_framework_version = (2, 0, 0)
 
-    # 3.0.0 - changed signature of get_session_layers, added get_session_layers_map
     _version = (3, 0, 0)
 
     def __init__(self, *args, **kwargs):
@@ -142,7 +138,6 @@ class Modules(interfaces.plugins.PluginInterface):
         """
         module = context.modules[module_name]
 
-        # default is used if/when MmSystemRangeStart is paged out
         if symbols.symbol_table_is_64bit(
             context=context, symbol_table_name=module.symbol_table_name
         ):
@@ -202,8 +197,6 @@ class Modules(interfaces.plugins.PluginInterface):
                 proc_id = proc.UniqueProcessId
                 proc_layer_name = proc.add_process_layer()
 
-                # create the session space object in the process' own layer.
-                # not all processes have a valid session pointer.
                 try:
                     session_space = context.object(
                         kernel.symbol_table_name + constants.BANG + "_MM_SESSION_SPACE",
@@ -213,15 +206,6 @@ class Modules(interfaces.plugins.PluginInterface):
                     session_id = session_space.SessionId
 
                 except exceptions.SymbolError:
-                    # In Windows 11 24H2, the _MM_SESSION_SPACE type was
-                    # replaced with _PSP_SESSION_SPACE, and the kernel PDB
-                    # doesn't contain information about its members (otherwise,
-                    # we would just fall back to the new type). However, it
-                    # appears to be, for our purposes, functionally identical
-                    # to the _MM_SESSION_SPACE. Because _MM_SESSION_SPACE
-                    # stores its session ID at offset 8 as an unsigned long, we
-                    # create an unsigned long at that offset and use that
-                    # instead.
                     session_id = context.object(
                         layer_name=kernel.layer_name,
                         object_type=kernel.symbol_table_name
@@ -240,7 +224,6 @@ class Modules(interfaces.plugins.PluginInterface):
                 )
                 continue
 
-            # save the layer if we haven't seen the session yet
             seen_ids.append(session_id)
             yield session_id, proc_layer_name
 
@@ -331,7 +314,6 @@ class Modules(interfaces.plugins.PluginInterface):
             )
 
         try:
-            # use this type if its available (starting with windows 10)
             ldr_entry_type = kernel.get_type("_KLDR_DATA_TABLE_ENTRY")
         except exceptions.SymbolError:
             ldr_entry_type = kernel.get_type("_LDR_DATA_TABLE_ENTRY")

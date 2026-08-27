@@ -1,9 +1,4 @@
-# volatility3 tests
-#
 
-#
-# IMPORTS
-#
 
 import os
 import subprocess
@@ -20,9 +15,6 @@ from test import WINDOWS_TESTS_DATA_DIR
 test_logger = logging.getLogger(__name__)
 
 
-#
-# HELPER FUNCTIONS
-#
 
 
 @functools.lru_cache
@@ -81,7 +73,6 @@ def runvolshell(
 def load_test_data(plugin: str, test_key: str):
     if plugin.startswith("windows."):
         data_path = WINDOWS_TESTS_DATA_DIR / f"{plugin}.json"
-    # TODO: add Linux and macOS when any of these requires this API
     else:
         raise Exception(f"Cannot determine OS of plugin: {plugin}")
 
@@ -91,7 +82,6 @@ def load_test_data(plugin: str, test_key: str):
         )
 
     with open(data_path) as f:
-        # This will raise an explicit exception by itself on failures
         return json.load(f)[test_key]
 
 
@@ -136,7 +126,6 @@ def match_output_row(
             A boolean indicating whether a match was found or not
     """
 
-    # Lower each string value of both dicts
     if not case_sensitive:
         expected_row = dict_lower_strvalues(expected_row)
         plugin_json_out_tmp = []
@@ -165,13 +154,10 @@ def match_output_row(
                         ):
                             break
                     else:
-                        # We matched all the children keys
                         return True
                 else:
-                    # No recursion required and we already matched the row
                     return True
     else:
-        # No "__children" recursion here as we want to match the whole tree at once
         for row in plugin_json_out:
             if expected_row == row:
                 return True
@@ -186,28 +172,20 @@ def count_entries_flat(plugin_json_out: List[dict]):
     Args:
         plugin_json_out: The plugin's output in JSON format (typically obtained through -r json and json.loads)
     """
-    # Remove whitespaces between entries
-    # If a value contains {", it will be represented by {\" so no confusion
     return json.dumps(plugin_json_out, separators=(",", ":")).count('{"')
 
 
-#
-# TESTS
-#
 
 
 def basic_volshell_test(
     image, volatility, python, volshellargs: Tuple = (), globalargs: Tuple = ()
 ):
-    # Basic VolShell test to verify requirements and ensure VolShell runs without crashing
 
     volshell_commands = [
         "print(ps())",
         "exit()",
     ]
 
-    # FIXME: When the minimum Python version includes 3.12, replace the following with:
-    # with tempfile.NamedTemporaryFile(delete_on_close=False) as fd: ...
     fd, filename = tempfile.mkstemp(suffix=".txt")
     try:
         volshell_script = "\n".join(volshell_commands)
@@ -231,8 +209,6 @@ def basic_volshell_test(
     return out
 
 
-# MAC
-# TODO: Migrate and integrate in testing (once analysis is fixed ?)
 
 
 def test_mac_volshell(image, volatility, python):

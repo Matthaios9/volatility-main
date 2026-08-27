@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import logging
 from typing import Iterable
 
@@ -16,7 +13,6 @@ class ModScan(modules.Modules):
 
     _required_framework_version = (2, 0, 0)
 
-    # 3.0.0 changed the signature of enumeration methods (scan_modules)
     _version = (3, 0, 0)
 
     def __init__(self, *args, **kwargs):

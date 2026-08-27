@@ -1,6 +1,3 @@
-# This file is Copyright 2022 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 from typing import Iterable, Tuple
@@ -22,7 +19,6 @@ class Envars(plugins.PluginInterface):
 
     @classmethod
     def get_requirements(cls):
-        # Since we're calling the plugin, make sure we have the plugin's requirements
         return [
             requirements.ModuleRequirement(
                 name="kernel",
@@ -72,15 +68,12 @@ class Envars(plugins.PluginInterface):
             )
             return None
 
-        # Get process layer to read envars from
         proc_layer_name = task.add_process_layer()
         if proc_layer_name is None:
             return None
         proc_layer = context.layers[proc_layer_name]
 
-        # Ensure the entire buffer is readable to prevent relying on exception handling
         if not proc_layer.is_valid(env_start, env_area_size):
-            # Not mapped / swapped out
             vollog.debug(
                 f"Unable to read environment variables for {task_pid} {task_name} starting at "
                 f" virtual address 0x{env_start:x} for {env_area_size} bytes, will not "
@@ -88,10 +81,8 @@ class Envars(plugins.PluginInterface):
             )
             return None
 
-        # Read the full task environment variable buffer.
         envar_data = proc_layer.read(env_start, env_area_size)
 
-        # Parse envar data, envars are null terminated, keys and values are separated by '='
         envar_data = envar_data.rstrip(b"\x00")
         for envar_pair in envar_data.split(b"\x00"):
             try:
@@ -99,11 +90,6 @@ class Envars(plugins.PluginInterface):
                     encoding="utf8", errors="replace"
                 ).split("=", 1)
             except ValueError:
-                # Some legitimate programs, like 'avahi-daemon', avoid reallocating the args
-                # and instead exploit the fact that the environment variables area is contiguous
-                # to the args. This allows them to include a longer process name in the listing,
-                # causing overwrites and incorrect results. In such cases, it's better to abort
-                # the current task rather than displaying misleading or incorrect output.
                 break
 
             yield env_key, env_value
@@ -111,7 +97,6 @@ class Envars(plugins.PluginInterface):
     def _generator(self, tasks):
         """Generates a listing of processes along with environment variables"""
 
-        # walk the process list and return the envars
         for task in tasks:
             if task.is_kernel_thread:
                 continue

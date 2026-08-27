@@ -1,6 +1,3 @@
-# This file is Copyright 2024 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import logging
 import ntpath
 from typing import List, Type, Optional, Iterator, Tuple
@@ -19,12 +16,10 @@ class PEDump(interfaces.plugins.PluginInterface):
 
     _required_framework_version = (2, 0, 0)
 
-    # 2.0.0 - changed the signature of `dump_kernel_pe_at_base`
     _version = (2, 0, 0)
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
-        # Since we're calling the plugin, make sure we have the plugin's requirements
         return [
             requirements.ModuleRequirement(
                 name="kernel",

@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 """Defines layers for containing data.
 
 One layer may combine other layers, map data based on the data itself,
@@ -62,8 +59,8 @@ class ScannerInterface(
 
     def __init__(self) -> None:
         super().__init__()
-        self.chunk_size = 0x1000000  # Default to 16Mb chunks
-        self.overlap = 0x1000  # A page of overlap by default
+        self.chunk_size = 0x1000000
+        self.overlap = 0x1000
         self._context: Optional[interfaces.context.ContextInterface] = None
         self._layer_name: Optional[str] = None
 
@@ -120,7 +117,6 @@ class DataLayerInterface(
         self._name = name
         self._metadata = metadata or {}
 
-    # Standard attributes
 
     @property
     def name(self) -> str:
@@ -204,7 +200,6 @@ class DataLayerInterface(
         """
         return []
 
-    # ## General scanning methods
 
     def scan(
         self,
@@ -267,18 +262,14 @@ class DataLayerInterface(
                     result = pool.map_async(scan_chunk, scan_iterator())
                     while not result.ready():
                         if progress_callback:
-                            # Run the progress_callback
                             progress_callback(
                                 scan_metric(progress.value),
                                 f"Scanning {self.name} using {scanner.__class__.__name__}",
                             )
-                        # Ensures we don't burn CPU cycles going round in a ready waiting loop
-                        # without delaying the user too long between progress updates/results
                         result.wait(0.1)
                     for result_value in result.get():
                         yield from result_value
         except Exception as e:
-            # We don't care the kind of exception, so catch and report on everything, yielding nothing further
             vollog.debug(f"Scan Failure: {str(e)}")
             vollog.log(
                 constants.LOGLEVEL_VVV,
@@ -340,14 +331,12 @@ class DataLayerInterface(
             while length > 0:
                 chunk_size = min(length, scanner.chunk_size + scanner.overlap)
                 yield [(layer_name, mapped_offset, chunk_size)], offset + chunk_size
-                # If we've got more than the scanner's chunk_size, only move up by the chunk_size
                 if chunk_size > scanner.chunk_size:
                     chunk_size -= scanner.overlap
                 length -= chunk_size
                 mapped_offset += chunk_size
                 offset += chunk_size
 
-    # We ignore the type due to the iterator_value, actually it only needs to match the output from _scan_iterator
     def _scan_chunk(
         self,
         scanner: "ScannerInterface",
@@ -387,11 +376,9 @@ class DataLayerInterface(
     def build_configuration(self) -> interfaces.configuration.HierarchicalDict:
         config = super().build_configuration()
 
-        # Translation Layers are constructable, and therefore require a class configuration variable
         config["class"] = self.__class__.__module__ + "." + self.__class__.__name__
         return config
 
-    # ## Metadata methods
 
     @property
     def metadata(self) -> Mapping:
@@ -464,7 +451,6 @@ class TranslationLayerInterface(DataLayerInterface, metaclass=ABCMeta):
              The data to be rewritten at mapped_offset."""
         return value
 
-    # ## Read/Write functions for mapped pages
 
     @functools.lru_cache(maxsize=512)
     def read(self, offset: int, length: int, pad: bool = False) -> bytes:
@@ -488,8 +474,6 @@ class TranslationLayerInterface(DataLayerInterface, metaclass=ABCMeta):
             elif layer_offset > current_offset:
                 output += b"\x00" * (layer_offset - current_offset)
                 current_offset = layer_offset
-            # The layer_offset can be less than the current_offset in non-linearly mapped layers
-            # it does not suggest an overlap, but that the data is in an encoded block
             if mapped_length > 0:
                 unprocessed_data = self._context.layers.read(
                     layer, mapped_offset, mapped_length, pad
@@ -551,36 +535,24 @@ class TranslationLayerInterface(DataLayerInterface, metaclass=ABCMeta):
         for section_start, section_length in sections:
             output: List[Tuple[str, int, int]] = []
 
-            # Hold the offsets of each chunk (including how much has been filled)
             chunk_start = chunk_position = 0
 
-            # For each section, find out which bits of its exists and where they map to
-            # This is faster than cutting the entire space into scan_chunk sized blocks and then
-            # finding out what exists (particularly if most of the space isn't mapped)
             for mapped in self.mapping(
                 section_start, section_length, ignore_errors=True
             ):
                 offset, sublength, mapped_offset, mapped_length, layer_name = mapped
 
-                # Setup the variables for this block
                 block_start = offset
                 block_end = offset + sublength
 
-                # Setup the necessary bits for non-linear mappings
-                # For linear we give one layer down and mapped offsets (therefore the conversion)
-                # This saves an tiny amount of time not have to redo lookups we've already done
-                # For non-linear layers, we give the layer name and the offset in the layer name
-                # so that the read/conversion occurs properly
                 conversion = mapped_offset - offset if linear else 0
                 return_name = layer_name if linear else self.name
 
-                # If this isn't contiguous, start a new chunk
                 if chunk_position < block_start:
                     yield output, chunk_position
                     output = []
                     chunk_start = chunk_position = block_start
 
-                # Halfway through a chunk, finish the chunk, then take more
                 if chunk_position != chunk_start:
                     chunk_size = min(
                         chunk_position - chunk_start,
@@ -590,14 +562,11 @@ class TranslationLayerInterface(DataLayerInterface, metaclass=ABCMeta):
                     chunk_start = chunk_position + chunk_size
                     chunk_position = chunk_start
 
-                # Pack chunks, if we're enter the loop (starting a new chunk) and there's already chunk there, ship it
                 for chunk_start in range(chunk_position, block_end, scanner.chunk_size):
                     if output:
                         yield output, chunk_position
                         output = []
                         chunk_position = chunk_start
-                    # Take from chunk_position as far as the block can go,
-                    # or as much left of a scanner chunk as we can
                     chunk_size = min(
                         block_end - chunk_position,
                         scanner.chunk_size
@@ -608,7 +577,6 @@ class TranslationLayerInterface(DataLayerInterface, metaclass=ABCMeta):
                     chunk_start = chunk_position + chunk_size
                     chunk_position = chunk_start
 
-            # Ship anything that might be left
             if output:
                 yield output, chunk_position
 
@@ -681,7 +649,6 @@ class LayerContainer(collections.abc.Mapping):
                     self._layers[layer].name,
                     f"Layer {name} is depended upon by {layer}",
                 )
-        # Otherwise, wipe out the layer
         self._layers[name].destroy()
         del self._layers[name]
 
@@ -715,7 +682,6 @@ class LayerContainer(collections.abc.Mapping):
     def check_cycles(self) -> None:
         """Runs through the available layers and identifies if there are cycles
         in the DAG."""
-        # TODO: Is having a cycle check necessary?
         raise NotImplementedError("Cycle checking has not yet been implemented")
 
 

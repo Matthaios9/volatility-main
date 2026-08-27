@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 """Volatility 3 Constants.
 
 Stores all the constant values that are generally fixed throughout
@@ -48,7 +45,7 @@ SYMBOL_BASEPATHS = [
     os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "symbols")),
     os.path.abspath(
         os.path.join(CACHE_PATH, "symbols")
-    ),  # User cache fallback for automatically downloaded temporary symbols
+    ),
 ]
 """Default list of paths to load symbols from (volatility3/symbols and volatility3/framework/symbols)"""
 
@@ -58,7 +55,6 @@ ISF_EXTENSIONS = [".json", ".json.xz", ".json.gz", ".json.bz2"]
 SYMBOL_SERVER_URL = "http://msdl.microsoft.com/download/symbols"
 
 if hasattr(sys, "frozen") and sys.frozen:
-    # Ensure we include the executable's directory as the base for plugins and symbols
     PLUGINS_PATH = [
         os.path.abspath(os.path.join(os.path.dirname(sys.executable), "plugins"))
     ] + PLUGINS_PATH
@@ -122,15 +118,12 @@ ISF_MINIMUM_DEPRECATED = (3, 9, 9)
 OFFLINE = False
 """Whether to go online to retrieve missing/necessary JSON files"""
 
-REMOTE_ISF_URL = None  # 'http://localhost:8000/banners.json'
+REMOTE_ISF_URL = None
 """Remote URL to query for a list of ISF addresses"""
 
 DOWNLOAD_TIMEOUT = 30
 """Length of time (in seconds) to wait for another process to download a resource before using it"""
 
-###
-# DEPRECATED VALUES
-###
 
 _deprecated_LINUX_BANNERS_FILENAME = os.path.join(CACHE_PATH, "linux_banners.cache")
 """This value is deprecated and is no longer used within volatility"""

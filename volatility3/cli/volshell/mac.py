@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 from typing import Any, List, Optional, Tuple, Union
 
@@ -47,7 +44,6 @@ class Volshell(generic.Volshell):
 
     def list_tasks(self, method=None):
         """Returns a list of task objects from the primary layer"""
-        # We always use the main kernel memory and associated symbols
         return list(
             pslist.PsList.get_list_tasks(method)(self.context, self.current_kernel_name)
         )

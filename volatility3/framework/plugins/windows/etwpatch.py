@@ -1,6 +1,3 @@
-# This file is Copyright 2025 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import logging
 
 from volatility3.framework import exceptions, interfaces, renderers
@@ -12,8 +9,6 @@ from volatility3.plugins.windows import pslist, pe_symbols
 vollog = logging.getLogger(__name__)
 
 
-# EtwpEventWriteFull -> https://github.com/SolitudePy/Stealthy-ETW-Patch
-# CAPA rule -> https://github.com/mandiant/capa-rules/blob/master/anti-analysis/anti-av/patch-event-tracing-for-windows-function.yml
 class EtwPatch(interfaces.plugins.PluginInterface):
     """Identifies ETW (Event Tracing for Windows) patching techniques used by malware to evade detection.
 
@@ -66,7 +61,6 @@ class EtwPatch(interfaces.plugins.PluginInterface):
         ]
 
     def _generator(self):
-        # Get all ETW function addresses before looping through processes
         found_symbols = pe_symbols.PESymbols.addresses_for_process_symbols(
             context=self.context,
             config_path=self.config_path,
@@ -89,7 +83,6 @@ class EtwPatch(interfaces.plugins.PluginInterface):
                 vollog.debug(f"Unable to create process layer for PID {proc_id}")
                 continue
 
-            # Map of opcodes to their instruction names
             opcode_map = {
                 0xC3: "RET",
                 0xE9: "JMP",

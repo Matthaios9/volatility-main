@@ -1,6 +1,3 @@
-# This file is Copyright 2021 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 from collections import namedtuple
@@ -107,7 +104,6 @@ class MountInfo(plugins.PluginInterface):
         mnt_opts.append(mnt.get_flags_access())
         mnt_opts.extend(mnt.get_flags_opts())
 
-        # Tagged fields
         fields: List[str] = []
         if mnt.is_shared():
             fields.append(f"shared:{mnt.mnt_group_id}")
@@ -161,8 +157,6 @@ class MountInfo(plugins.PluginInterface):
                 and task.nsproxy.mnt_ns
                 and task.nsproxy.mnt_ns.is_readable()
             ):
-                # This task doesn't have all the information required.
-                # It should be a kernel < 2.6.30
                 continue
 
             mnt_namespace = task.nsproxy.mnt_ns
@@ -172,9 +166,6 @@ class MountInfo(plugins.PluginInterface):
                 mnt_ns_id = renderers.NotAvailableValue()
 
             for mount in mnt_namespace.get_mount_points():
-                # When PIDs are filtered, it makes sense that the user want to
-                # see each of those processes mount points. So we don't filter
-                # by mount id in this case.
                 if not filtered_by_pids:
                     mnt_id = int(mount.mnt_id)
                     if mnt_id in seen_mountpoints:
@@ -266,7 +257,6 @@ class MountInfo(plugins.PluginInterface):
         Yields:
             super_block: Kernel's struct super_block object
         """
-        # No filter so that we get all the mount namespaces from all tasks
         tasks = pslist.PsList.list_tasks(context, vmlinux_module_name)
 
         seen_sb_ptr = set()
@@ -298,8 +288,6 @@ class MountInfo(plugins.PluginInterface):
         )
 
         columns = [("MNT_NS_ID", int)]
-        # The PID column does not make sense when a PID filter is not specified. In that case, the default behavior is
-        # to displays the mountpoints per namespace.
         if pids:
             columns.append(("PID", int))
             filtered_by_pids = True
@@ -314,7 +302,6 @@ class MountInfo(plugins.PluginInterface):
                 ("MNT_OPTS", str),
             ]
         else:
-            # /proc/[pid]/mountinfo output format
             extra_columns = [
                 ("MOUNT ID", int),
                 ("PARENT_ID", int),

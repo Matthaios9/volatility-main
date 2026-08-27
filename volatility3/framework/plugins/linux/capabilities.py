@@ -1,6 +1,3 @@
-# This file is Copyright 2023 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 from dataclasses import dataclass, astuple, fields
@@ -86,7 +83,6 @@ class Capabilities(plugins.PluginInterface):
         try:
             kernel_cap_last_cap = vmlinux.object_from_symbol(symbol_name="cap_last_cap")
         except exceptions.SymbolError:
-            # It should be a kernel < 3.2 See 73efc0394e148d0e15583e13712637831f926720
             return None
 
         vol2_last_cap = extensions.kernel_cap_struct.get_last_cap_value()
@@ -149,7 +145,6 @@ class Capabilities(plugins.PluginInterface):
             cap_ambient=renderers.NotAvailableValue(),
         )
 
-        # Ambient capabilities were added in kernels 4.3.6
         if task_cred.has_member("cap_ambient"):
             capabilities_data.cap_ambient = task_cred.cap_ambient
 

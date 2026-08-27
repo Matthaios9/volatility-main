@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 from abc import ABCMeta, abstractmethod
 from bisect import bisect_right
 from typing import Any, Dict, Iterable, List, Optional, Tuple
@@ -68,7 +65,6 @@ class NonLinearlySegmentedLayer(
         if not self._segments:
             self._load_segments()
 
-        # Find rightmost value less than or equal to x
         i = bisect_right(
             self._segments,
             (offset, self.context.layers[self._base_layer].maximum_address),
@@ -84,8 +80,6 @@ class NonLinearlySegmentedLayer(
             self.name, offset, f"Invalid address at {offset:0x}"
         )
 
-    # Determines whether larger segments are in use and the offsets within them should be tracked linearly
-    # When no decoding of the data occurs, this should be set to true
     _track_offset = False
 
     def mapping(
@@ -97,11 +91,9 @@ class NonLinearlySegmentedLayer(
         current_offset = offset
         while not done:
             try:
-                # Search for the appropriate segment that contains the current_offset
                 logical_offset, mapped_offset, size, mapped_size = self._find_segment(
                     current_offset
                 )
-                # If it starts before the current_offset, bring the lower edge up to the right place
                 if current_offset > logical_offset:
                     difference = current_offset - logical_offset
                     logical_offset += difference
@@ -110,24 +102,19 @@ class NonLinearlySegmentedLayer(
                     size -= difference
             except exceptions.InvalidAddressException:
                 if not ignore_errors:
-                    # If we're not ignoring errors, raise the invalid address exception
                     raise
                 try:
-                    # Find the next valid segment after our current_offset
                     (
                         logical_offset,
                         mapped_offset,
                         size,
                         mapped_size,
                     ) = self._find_segment(current_offset, next=True)
-                    # We know that the logical_offset must be greater than current_offset so skip to that value
                     current_offset = logical_offset
-                    # If it starts too late then we're done
                     if logical_offset > offset + length:
                         return None
                 except exceptions.InvalidAddressException:
                     return None
-            # Crop it to the amount we need left
             chunk_size = min(size, length + offset - logical_offset)
             yield (
                 logical_offset,
@@ -137,7 +124,6 @@ class NonLinearlySegmentedLayer(
                 self._base_layer,
             )
             current_offset += chunk_size
-            # Terminate if we've gone (or reached) our required limit
             if current_offset >= offset + length:
                 done = True
 
@@ -180,7 +166,6 @@ class SegmentedLayer(
     def mapping(
         self, offset: int, length: int, ignore_errors: bool = False
     ) -> Iterable[Tuple[int, int, int, int, str]]:
-        # Linear mappings must return the same length of segment as that requested
         for offset, length, mapped_offset, mapped_length, layer in super().mapping(
             offset, length, ignore_errors
         ):

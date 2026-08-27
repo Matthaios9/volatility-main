@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import time
 from typing import Iterable, List, Tuple
@@ -52,12 +49,8 @@ class Info(plugins.PluginInterface):
                 for j, dep in cls.get_depends(context, depends, index + 1):
                     yield j, context.layers[dep.name]
         except AttributeError:
-            # FileLayer won't have dependencies
             pass
 
-    # FIXME - this needs to be deprecated. This is exactly the same
-    # as getting it from context.modules
-    # Deprecation warning will go once the API is overhauled
     @classmethod
     def get_kernel_module(
         cls,
@@ -121,7 +114,6 @@ class Info(plugins.PluginInterface):
         if not isinstance(virtual_layer, layers.intel.Intel):
             raise TypeError("Virtual Layer is not an intel layer")
 
-        # this is a hard-coded address in the Windows OS
         if virtual_layer.bits_per_register == 32:
             kuser_addr = 0xFFDF0000
         else:
@@ -261,8 +253,6 @@ class Info(plugins.PluginInterface):
         yield (0, ("NtProductType", str(kuser.NtProductType.description)))
         yield (0, ("NtMajorVersion", str(kuser.NtMajorVersion)))
         yield (0, ("NtMinorVersion", str(kuser.NtMinorVersion)))
-        # yield (0, ("KdDebuggerEnabled", "True" if kuser.KdDebuggerEnabled else "False"))
-        # yield (0, ("SafeBootMode", "True" if kuser.SafeBootMode else "False"))
 
         nt_header = self.get_ntheader_structure(
             self.context, self.config_path, kernel.layer_name

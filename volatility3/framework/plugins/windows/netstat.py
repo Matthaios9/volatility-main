@@ -1,6 +1,3 @@
-# This file is Copyright 2020 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import datetime
 import logging
@@ -22,7 +19,6 @@ class NetStat(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
 
     _required_framework_version = (2, 0, 0)
 
-    # 2.0.0 changed the signature of `get_tcpip_module`
     _version = (2, 0, 0)
 
     @classmethod
@@ -118,10 +114,6 @@ class NetStat(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
             The list of indices at which a 1 was found.
         """
         ret = []
-        # This value is broken in many samples and was causing essentially infinite loops
-        # Testing showed that 8192 is the current size across all Windows versions
-        # We give some leeway in case it increases in later versions, while still keeping it sane
-        # The problematic samples had values that looked like addresses, so in the billions
         if bitmap_size_in_byte > 8192 * 10:
             return ret
 
@@ -173,25 +165,20 @@ class NetStat(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
                 "Next"
             )
         else:
-            # invalid argument.
             return
 
         vollog.debug(f"Current Port: {port}")
-        # the given port serves as a shifted index into the port pool lists
         list_index = port >> 8
         truncated_port = port & 0xFF
 
         try:
-            # constructing port_pool object here so callers don't have to
             port_pool = context.object(
                 net_symbol_table + constants.BANG + "_INET_PORT_POOL",
                 layer_name=layer_name,
                 offset=port_pool_addr,
             )
-            # first, grab the given port's PortAssignment (`_PORT_ASSIGNMENT`)
             inpa = port_pool.PortAssignments[list_index]
 
-            # then parse the port assignment list (`_PORT_ASSIGNMENT_LIST`) and grab the correct entry
             assignment = inpa.InPaBigPoolBase.Assignments[truncated_port]
         except exceptions.InvalidAddressException:
             return
@@ -199,15 +186,12 @@ class NetStat(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
         if not assignment:
             return
 
-        # the value within assignment.Entry is a) masked and b) points inside of the network object
-        # first decode the pointer
         try:
             netw_inside = cls._decode_pointer(assignment.Entry)
         except exceptions.InvalidAddressException:
             return
 
         if netw_inside:
-            # if the value is valid, calculate the actual object address by subtracting the offset
             curr_obj = context.object(
                 obj_name, layer_name=layer_name, offset=netw_inside - ptr_offset
             )
@@ -218,8 +202,6 @@ class NetStat(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
             except exceptions.InvalidAddressException:
                 return
 
-            # if the same port is used on different interfaces multiple objects are created
-            # those can be found by following the pointer within the object's `Next` field until it is empty
             while next_obj_address:
                 try:
                     curr_obj = context.object(
@@ -279,8 +261,6 @@ class NetStat(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
         Returns:
             The hash table entries which are _not_ empty
         """
-        # we are looking for entries whose values are not their own address
-        # smear sanity check from mass testing
         if ht_length > 4096:
             return
 
@@ -295,7 +275,6 @@ class NetStat(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
             except exceptions.InvalidAddressException:
                 continue
 
-            # check if addr of pointer is equal to the value pointed to
             if current_pointer.vol.offset == current_pointer:
                 continue
 
@@ -332,7 +311,6 @@ class NetStat(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
             alignment = 8
 
         obj_name = net_symbol_table + constants.BANG + "_TCP_ENDPOINT"
-        # part_table_symbol is the offset within tcpip.sys which contains the address of the partition table itself
         part_table_symbol = context.symbol_space.get_symbol(
             tcpip_symbol_table + constants.BANG + "PartitionTable"
         ).address
@@ -350,7 +328,6 @@ class NetStat(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
             vollog.debug("`PartitionTable` not present in memory.")
             return
 
-        # part_table is the actual partition table offset and consists out of a dynamic amount of _PARTITION objects
         part_table = context.object(
             net_symbol_table + constants.BANG + "_PARTITION_TABLE",
             layer_name=layer_name,
@@ -470,7 +447,6 @@ class NetStat(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
         """
 
         if "UdpPortPool" in context.symbol_space[tcpip_symbol_table].symbols:
-            # older Windows versions
             upp_symbol = context.symbol_space.get_symbol(
                 tcpip_symbol_table + constants.BANG + "UdpPortPool"
             ).address
@@ -491,7 +467,6 @@ class NetStat(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
             )
 
         elif "UdpCompartmentSet" in context.symbol_space[tcpip_symbol_table].symbols:
-            # newer Windows versions since 10.14xxx
             ucs = context.symbol_space.get_symbol(
                 tcpip_symbol_table + constants.BANG + "UdpCompartmentSet"
             ).address
@@ -525,7 +500,6 @@ class NetStat(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
             tpp_addr = tcs_obj.InetCompartment.ProtocolCompartment.PortPool
 
         else:
-            # this branch should not be reached.
             raise exceptions.SymbolError(
                 "UdpPortPool",
                 tcpip_symbol_table,
@@ -560,7 +534,6 @@ class NetStat(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
             The list of network objects from the `layer_name` layer's `PartitionTable` and `PortPools`
         """
 
-        # first, TCP endpoints by parsing the partition table
         yield from cls.parse_partitions(
             context,
             layer_name,
@@ -569,8 +542,6 @@ class NetStat(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
             tcpip_module_offset,
         )
 
-        # then, towards the UDP and TCP port pools
-        # first, find their addresses
         try:
             upp_addr, tpp_addr = cls.find_port_pools(
                 context,
@@ -582,7 +553,6 @@ class NetStat(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
         except (exceptions.SymbolError, exceptions.InvalidAddressException):
             vollog.debug("Unable to reconstruct port pools")
 
-        # create port pool objects at the detected address and parse the port bitmap
         upp_obj = context.object(
             net_symbol_table + constants.BANG + "_INET_PORT_POOL",
             layer_name=layer_name,
@@ -609,9 +579,7 @@ class NetStat(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
 
         vollog.debug(f"Found TCP Ports: {tcpl_ports}")
         vollog.debug(f"Found UDP Ports: {udpa_ports}")
-        # given the list of TCP / UDP ports, calculate the address of their respective objects and yield them.
         for port in tcpl_ports:
-            # port value can be 0, which we can skip
             if not port:
                 continue
             for obj in cls.enumerate_structures_by_port(
@@ -620,7 +588,6 @@ class NetStat(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
                 yield obj
 
         for port in udpa_ports:
-            # same as above, skip port 0
             if not port:
                 continue
             for obj in cls.enumerate_structures_by_port(
@@ -662,14 +629,12 @@ class NetStat(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
             tcpip_module.DllBase,
             tcpip_symbol_table,
         ):
-            # objects passed pool header constraints. check for additional constraints if strict flag is set.
             if not show_corrupt_results and not netw_obj.is_valid():
                 continue
 
             if isinstance(netw_obj, network._UDP_ENDPOINT):
                 vollog.debug(f"Found UDP_ENDPOINT @ 0x{netw_obj.vol.offset:2x}")
 
-                # For UdpA, the state is always blank and the remote end is asterisks
                 for ver, laddr, _ in netw_obj.dual_stack_sockets():
                     yield (
                         0,
@@ -721,11 +686,9 @@ class NetStat(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
                     ),
                 )
 
-            # check for isinstance of tcp listener last, because all other objects are inherited from here
             elif isinstance(netw_obj, network._TCP_LISTENER):
                 vollog.debug(f"Found _TCP_LISTENER @ 0x{netw_obj.vol.offset:2x}")
 
-                # For TcpL, the state is always listening and the remote port is zero
                 for ver, laddr, raddr in netw_obj.dual_stack_sockets():
                     yield (
                         0,
@@ -744,7 +707,6 @@ class NetStat(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
                         ),
                     )
             else:
-                # this should not happen therefore we log it.
                 vollog.debug(
                     f"Found network object unsure of its type: {netw_obj} of type {type(netw_obj)}"
                 )
@@ -766,7 +728,6 @@ class NetStat(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
                 row_dict["Created"],
             ) = row_data
 
-            # Skip network connections without creation time
             if not isinstance(row_dict["Created"], datetime.datetime):
                 continue
             description = (

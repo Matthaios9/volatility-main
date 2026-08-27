@@ -1,6 +1,3 @@
-# This file is Copyright 2020 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import argparse
 import gettext
@@ -8,11 +5,7 @@ import re
 from typing import Optional, Sequence, Any, Union
 
 
-# This effectively overrides/monkeypatches the core argparse module to provide more helpful output around choices
-# We shouldn't really steal a private member from argparse, but otherwise we're just duplicating code
 
-# HelpfulSubparserAction gives more information about the possible choices from a subparsed choice
-# HelpfulArgParser gives the list of choices when no arguments are provided to a choice option whilst still using a
 
 
 class HelpfulSubparserAction(argparse._SubParsersAction):
@@ -30,7 +23,7 @@ class HelpfulSubparserAction(argparse._SubParsersAction):
         option_string: Optional[str] = None,
     ) -> None:
         parser_name = ""
-        arg_strings = []  # type: List[str]
+        arg_strings = []
         if values is not None:
             for value in values:
                 if not parser_name:
@@ -38,7 +31,6 @@ class HelpfulSubparserAction(argparse._SubParsersAction):
                 else:
                     arg_strings += [value]
 
-        # set the parser name if requested
         if self.dest != argparse.SUPPRESS:
             setattr(namespace, self.dest, parser_name)
 
@@ -55,13 +47,7 @@ class HelpfulSubparserAction(argparse._SubParsersAction):
         parser = self._name_parser_map[matched_parsers[0]]
         setattr(namespace, "plugin", matched_parsers[0])
 
-        # parse all the remaining options into the namespace
-        # store any unrecognized options on the object, so that the top
-        # level parser can decide what to do with them
 
-        # In case this subparser defines new defaults, we parse them
-        # in a new namespace object and then update the original
-        # namespace for the relevant parts.
         subnamespace, arg_strings = parser.parse_known_args(arg_strings, None)
         for key, value in vars(subnamespace).items():
             setattr(namespace, key, value)
@@ -73,11 +59,9 @@ class HelpfulSubparserAction(argparse._SubParsersAction):
 
 class HelpfulArgParser(argparse.ArgumentParser):
     def _match_argument(self, action, arg_strings_pattern) -> int:
-        # match the pattern for this action to the arg strings
         nargs_pattern = self._get_nargs_pattern(action)
         match = re.match(nargs_pattern, arg_strings_pattern)
 
-        # raise an exception if we weren't able to find a match
         if match is None:
             nargs_errors = {
                 None: gettext.gettext("expected one argument"),
@@ -96,7 +80,6 @@ class HelpfulArgParser(argparse.ArgumentParser):
                 msg = f"{msg} (from: {', '.join(action.choices)})"
             raise argparse.ArgumentError(action, msg)
 
-        # return the number of arguments matched
         return len(match.group(1))
 
     def _check_value(self, action: argparse.Action, value: Any) -> None:

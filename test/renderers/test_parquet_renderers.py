@@ -11,7 +11,6 @@ try:
 
     HAS_PYARROW = True
 except ImportError:
-    # The user doesn't have pyarrow installed, but HAS_PYARROW will be false so just continue
     pass
 
 
@@ -23,7 +22,7 @@ class TestArrowRendererBase(ABC):
     instead of text-based assertions.
     """
 
-    renderer_format = None  # Override in subclasses
+    renderer_format = None
 
     @abstractmethod
     def _get_table_from_output(self, output_bytes) -> "pa.Table":

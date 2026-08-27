@@ -1,6 +1,3 @@
-# This file is Copyright 2020 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import binascii
 import hashlib
 import logging
@@ -10,7 +7,6 @@ from typing import List, Optional, Tuple
 try:
     from Crypto.Cipher import ARC4, DES, AES
 except ImportError:
-    # Debian/Ubuntu ship pycryptodome under Cryptodome namespace
     from Cryptodome.Cipher import ARC4, DES, AES
 
 from volatility3.framework import interfaces, renderers, exceptions, constants
@@ -300,7 +296,6 @@ class Hashdump(interfaces.plugins.PluginInterface):
         254,
     ]
 
-    # Permutation matrix for boot key
     bootkey_perm_table = [
         0x8,
         0x5,
@@ -320,7 +315,6 @@ class Hashdump(interfaces.plugins.PluginInterface):
         0x7,
     ]
 
-    # Constants for SAM decrypt algorithm
     aqwerty = b"!@#$%^&*()qwertyUIOPAzxcvbnmQQQQQQQQQQQQ)(*@&%\0"
     anum = b"0123456789012345678901234567890123456789\0"
     antpassword = b"NTPASSWORD\0"
@@ -433,10 +427,9 @@ class Hashdump(interfaces.plugins.PluginInterface):
             rc4 = ARC4.new(rc4_key)
             hbootkey = rc4.encrypt(
                 sam_data[0x80:0xA0]
-            )  # lgtm [py/weak-cryptographic-algorithm]
+            )
             return hbootkey
         elif revision == 3:
-            # AES encrypted
             iv = sam_data[0x78:0x88]
             encryptedHBootKey = sam_data[0x88:0xA8]
             cipher = AES.new(bootkey, AES.MODE_CBC, iv)
@@ -455,7 +448,7 @@ class Hashdump(interfaces.plugins.PluginInterface):
         obfkey = cipher.decrypt(enc_hash)
         return des1.decrypt(obfkey[:8]) + des2.decrypt(
             obfkey[8:16]
-        )  # lgtm [py/weak-cryptographic-algorithm]
+        )
 
     @classmethod
     def get_user_hashes(
@@ -464,7 +457,6 @@ class Hashdump(interfaces.plugins.PluginInterface):
         samhive: registry_layer.RegistryHive,
         hbootkey: bytes,
     ) -> Optional[Tuple[bytes, bytes]]:
-        ## Will sometimes find extra user with rid = NAMES, returns empty strings right now
         try:
             rid = int(str(user.get_name()), 16)
         except ValueError:
@@ -504,7 +496,6 @@ class Hashdump(interfaces.plugins.PluginInterface):
                     rid, hbootkey, enc_lm_hash, cls.almpassword, lm_salt
                 )
 
-        # NT hash decryption
         nthash = None
         nt_revision = sam_data[nt_offset + 2 : nt_offset + 3]
         if nt_revision == b"\x01":
@@ -568,11 +559,11 @@ class Hashdump(interfaces.plugins.PluginInterface):
         md5.update(hbootkey[:0x10] + pack("<L", rid) + lmntstr)
         rc4_key = md5.digest()
         rc4 = ARC4.new(rc4_key)
-        obfkey = rc4.encrypt(enc_hash)  # lgtm [py/weak-cryptographic-algorithm]
+        obfkey = rc4.encrypt(enc_hash)
 
         return des1.decrypt(obfkey[:8]) + des2.decrypt(
             obfkey[8:]
-        )  # lgtm [py/weak-cryptographic-algorithm]
+        )
 
     @classmethod
     def get_user_name(
@@ -597,7 +588,6 @@ class Hashdump(interfaces.plugins.PluginInterface):
         username = value[name_offset : name_offset + name_length]
         return username
 
-    # replaces the dump_hashes method in vol2
     def _generator(
         self, syshive: registry_layer.RegistryHive, samhive: registry_layer.RegistryHive
     ):
@@ -613,8 +603,6 @@ class Hashdump(interfaces.plugins.PluginInterface):
                 if ret:
                     lmhash, nthash = ret
 
-                    ## temporary fix to prevent UnicodeDecodeError backtraces
-                    ## however this can cause truncated user names as a result
                     name = self.get_user_name(user, samhive)
                     if name is None:
                         name = renderers.NotAvailableValue()

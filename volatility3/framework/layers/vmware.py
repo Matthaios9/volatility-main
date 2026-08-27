@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import contextlib
 import logging
 import struct
@@ -30,7 +27,6 @@ class VmwareLayer(segmented.SegmentedLayer):
         name: str,
         metadata: Optional[Dict[str, Any]] = None,
     ) -> None:
-        # Construct these so we can use self.config
         self._context = context
         self._config_path = config_path
         self._page_size = 0x1000
@@ -38,7 +34,6 @@ class VmwareLayer(segmented.SegmentedLayer):
             self.config["base_layer"],
             self.config["meta_layer"],
         )
-        # Then call the super, which will call load_segments (which needs the base_layer before it'll work)
         super().__init__(context, config_path=config_path, name=name, metadata=metadata)
 
     def _load_segments(self) -> None:
@@ -117,16 +112,13 @@ class VmwareLayer(segmented.SegmentedLayer):
                 if data_len in [
                     62,
                     63,
-                ]:  # Handle special data sizes that indicate a longer data stream
+                ]:
                     data_len = 4 if version == 0 else 8
-                    # Read the size of the data
                     data_size = self._context.object(
                         self._choose_type(data_len),
                         layer_name=self._meta_layer,
                         offset=offset + 2 + name_len + (indices_len * index_len),
                     )
-                    # Skip two bytes of padding (as it seems?)
-                    # Read the actual data
                     data = self._context.object(
                         "vmware!bytes",
                         layer_name=self._meta_layer,
@@ -146,7 +138,7 @@ class VmwareLayer(segmented.SegmentedLayer):
                         + 2
                         + data_size
                     )
-                else:  # Handle regular cases
+                else:
                     data = self._context.object(
                         self._choose_type(data_len),
                         layer_name=self._meta_layer,

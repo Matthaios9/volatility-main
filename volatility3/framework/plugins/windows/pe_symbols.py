@@ -1,5 +1,3 @@
-# This file is Copyright 2024 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
 
 import io
 import logging
@@ -21,29 +19,18 @@ from volatility3.framework.constants import windows
 
 vollog = logging.getLogger(__name__)
 
-# keys for specifying wanted names and/or addresses
-# used for consistent access between the API and plugins
 wanted_names_identifier = "names"
 wanted_addresses_identifier = "addresses"
 
-# how wanted modules/symbols are specified, such as:
-# {"ntdll.dll" : {wanted_addresses : [42, 43, 43]}}
-# {"ntdll.dll" : {wanted_names : ["NtCreateThread"]}}
 filter_module_info = Union[Dict[str, List[str]], Dict[str, List[int]]]
 filter_modules_type = Dict[str, filter_module_info]
 
-# holds resolved symbols
-# {"ntdll.dll": [("Bob", 123), ("Alice", 456)]}
 found_symbols_module = List[Tuple[str, int]]
 found_symbols_type = Dict[str, found_symbols_module]
 
-# used to hold information about a range (VAD or kernel module)
-# (start address, size, file path)
 range_type = Tuple[int, int, str]
 ranges_type = List[range_type]
 
-# collected_modules are modules and their symbols found when walking vads or kernel modules
-# Tuple of (process or kernel layer name, range start, range size)
 collected_module_instance = Tuple[str, int, int]
 collected_modules_info = List[collected_module_instance]
 collected_modules_type = Dict[str, collected_modules_info]
@@ -198,7 +185,6 @@ class ExportSymbolFinder(PESymbolFinder):
     """
 
     def _get_name(self, export: pefile.ExportData) -> Optional[str]:
-        # AttributeError throws on empty or ordinal-only exports
         try:
             return export.name.decode("ascii")
         except AttributeError:
@@ -242,16 +228,12 @@ class PESymbols(interfaces.plugins.PluginInterface):
 
     _required_framework_version = (2, 7, 0)
 
-    # 2.0.0 - changed signature of get_kernel_modules, get_all_vads_with_file_paths, addresses_for_process_symbols, get_process_modules
-    # 3.0.0 - find_symbols will now throw a ValueError if the provided wanted symbol information does not follow the spec
     _version = (3, 0, 0)
 
-    # used for special handling of the kernel PDB file. See later notes
     os_module_name = "ntoskrnl.exe"
 
     @classmethod
     def get_requirements(cls) -> List:
-        # Since we're calling the plugin, make sure we have the plugin's requirements
         return [
             requirements.ModuleRequirement(
                 name="kernel",
@@ -451,7 +433,6 @@ class PESymbols(interfaces.plugins.PluginInterface):
 
         filename = PESymbols.filename_for_path(filepath).lower()
 
-        # setup to resolve the address
         filter_module: filter_modules_type = {
             filename: {wanted_addresses_identifier: [address]}
         }
@@ -487,7 +468,6 @@ class PESymbols(interfaces.plugins.PluginInterface):
         process_layer_name = module_info[0]
         module_start = module_info[1]
 
-        # we need a valid PE with an export table
         pe_module = PESymbols.get_pefile_obj(
             context, pe_table_name, process_layer_name, module_start
         )
@@ -529,21 +509,14 @@ class PESymbols(interfaces.plugins.PluginInterface):
 
         layer_name, module_start, module_size = module_info
 
-        # the PDB name of the kernel file is not consistent for an exe, for example,
-        # a `ntoskrnl.exe` can have an internal PDB name of any of the ones in the following list
-        # The code attempts to find all possible PDBs to ensure the best chance of recovery
         if mod_name == PESymbols.os_module_name:
             pdb_names = [fn + ".pdb" for fn in windows.KERNEL_MODULE_NAMES]
 
-        # for non-kernel files, replace the exe, sys, or dll extension with pdb
         else:
-            # in testing we found where some DLLs, such amsi.dll, have its PDB string as Amsi.dll
-            # in certain Windows versions
             mod_name = mod_name[:-3] + "pdb"
             first_upper = mod_name[0].upper() + mod_name[1:]
             pdb_names = [mod_name, first_upper]
 
-        # loop through each PDB name (all the kernel names or the dll name as lower() + first char upper case)
         for pdb_name in pdb_names:
             try:
                 mod_symbols = pdbutil.PDBUtility.symbol_table_from_pdb(
@@ -558,17 +531,14 @@ class PESymbols(interfaces.plugins.PluginInterface):
                 if mod_symbols:
                     break
 
-            # this exception is expected when the PDB can't be found or downloaded
             except exceptions.VolatilityException:
                 continue
 
-            # this is not expected - it means pdbconv broke when parsing the PDB
             except TypeError as e:
                 vollog.error(
                     f"Unable to parse PDB file for module {pdb_name} -> {e}. Please file a bug on the GitHub issue tracker."
                 )
 
-        # cannot do anything without the symbols
         if not mod_symbols:
             return None
 
@@ -621,7 +591,6 @@ class PESymbols(interfaces.plugins.PluginInterface):
             context, config_path, "windows", "pe", class_types=pe.class_types
         )
 
-        # for each process layer and VAD, construct a PE and examine the export table
         for module_info in module_instances:
             exported_symbols = PESymbols._get_exported_symbols(
                 context, pe_table_name, mod_name, module_info
@@ -659,11 +628,8 @@ class PESymbols(interfaces.plugins.PluginInterface):
         ]
 
         for symbol_key, symbol_getter in symbol_keys:
-            # address or name
             if symbol_key in wanted_symbols:
-                # walk each wanted address or name
 
-                # build dict in this function for debugging and tracking
                 all_wanted = []
                 for wanted_value in wanted_symbols[symbol_key]:
                     all_wanted.append(wanted_value)
@@ -671,7 +637,6 @@ class PESymbols(interfaces.plugins.PluginInterface):
                 for value_index, wanted_value in enumerate(all_wanted):
                     symbol_value = symbol_getter(wanted_value)
                     if symbol_value:
-                        # yield out deletion key, deletion index, symbol name, symbol address
                         if symbol_key == wanted_names_identifier:
                             yield symbol_key, wanted_value, symbol_value
                         else:
@@ -707,7 +672,6 @@ class PESymbols(interfaces.plugins.PluginInterface):
 
             remaining[wanted_type] = []
 
-            # symbol_info will be a symbol name or address requested
             for symbol_info in wanted_symbols:
                 if wanted_type == wanted_names_identifier and not isinstance(
                     symbol_info, tuple(valid_name_types)
@@ -753,16 +717,13 @@ class PESymbols(interfaces.plugins.PluginInterface):
 
         found_symbols: found_symbols_module = []
 
-        # the symbols wanted from this module by the caller
         wanted = wanted_modules[mod_name]
 
-        # The ValueError will pass through to the caller
         remaining = PESymbols._validate_wanted_modules(wanted)
 
         done_processing = False
 
         for method in symbol_resolving_methods:
-            # every layer where this module was found through the given method
             for symbol_resolver in method(
                 context, config_path, module_instances, mod_name
             ):
@@ -781,8 +742,6 @@ class PESymbols(interfaces.plugins.PluginInterface):
 
                     remaining[symbol_key].remove(to_remove)
 
-                    # everything was resolved, stop this resolver
-                    # remove this key from the remaining symbols to resolve
                     if not remaining[symbol_key]:
                         del remaining[symbol_key]
                         done_processing = True
@@ -791,7 +750,6 @@ class PESymbols(interfaces.plugins.PluginInterface):
                 if done_processing:
                     break
 
-            # stop all resolving
             if done_processing:
                 break
 
@@ -826,8 +784,6 @@ class PESymbols(interfaces.plugins.PluginInterface):
 
             module_instances = collected_modules[mod_name]
 
-            # The ValueError from an invalid wanted_modules will pass through to the caller
-            # try to resolve the symbols for `mod_name` through each method (PDB and export table currently)
             (
                 found_in_module,
                 missing_in_module,
@@ -861,7 +817,6 @@ class PESymbols(interfaces.plugins.PluginInterface):
         found_modules: collected_modules_type = {}
 
         if filter_modules:
-            # create a tuple of module names for use with `endswith`
             filter_modules_check = tuple([key.lower() for key in filter_modules.keys()])
         else:
             filter_modules_check = None
@@ -872,7 +827,6 @@ class PESymbols(interfaces.plugins.PluginInterface):
             )
         )
 
-        # special handling for the kernel
         gather_kernel = (
             filter_modules_check and PESymbols.os_module_name in filter_modules_check
         )
@@ -885,13 +839,11 @@ class PESymbols(interfaces.plugins.PluginInterface):
             except exceptions.InvalidAddressException:
                 continue
 
-            # to analyze, it must either be the kernel or a wanted module
             if not filter_modules_check or (gather_kernel and index == 0):
                 mod_name = PESymbols.os_module_name
             elif filter_modules_check and not mod_name.endswith(filter_modules_check):
                 continue
 
-            # we won't find symbol information if we can't analyze the module
             session_layer_name = modules.Modules.find_session_layer(
                 context, session_layers, mod.DllBase
             )
@@ -930,7 +882,6 @@ class PESymbols(interfaces.plugins.PluginInterface):
             vads = PESymbols.get_proc_vads_with_file_paths(owner_proc)
             vads_cache[owner_proc.vol.offset] = vads
 
-        # smear or terminated process
         if len(vads) == 0:
             return None
 
@@ -1016,7 +967,6 @@ class PESymbols(interfaces.plugins.PluginInterface):
         proc_modules: collected_modules_type = {}
 
         if filter_modules:
-            # create a tuple of module names for use with `endswith`
             filter_modules_check = tuple([key.lower() for key in filter_modules.keys()])
         else:
             filter_modules_check = None
@@ -1030,7 +980,6 @@ class PESymbols(interfaces.plugins.PluginInterface):
                 if filter_modules_check and not filename.endswith(filter_modules_check):
                     continue
 
-                # track each module along with the process layer and range to find it
                 if filename not in proc_modules:
                     proc_modules[filename] = []
 

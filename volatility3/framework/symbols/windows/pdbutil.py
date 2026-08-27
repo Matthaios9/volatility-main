@@ -1,6 +1,3 @@
-# This file is Copyright 2020 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import json
 import logging
@@ -89,7 +86,6 @@ class PDBUtility(interfaces.configuration.VersionableInterface):
         )
 
         isf_path = None
-        # Take the first result of search for the intermediate file
         if not requirements.VersionRequirement.matches_required(
             (1, 0, 0), symbol_cache.SqliteCache.version
         ):
@@ -109,11 +105,9 @@ class PDBUtility(interfaces.configuration.VersionableInterface):
         if value:
             isf_path = value
         else:
-            # If none are found, attempt to download the pdb, convert it and try again
             cls.download_pdb_isf(
                 context, guid.upper(), age, pdb_name, progress_callback
             )
-            # Try again
             for value in intermed.IntermediateSymbolTable.file_symbol_url(
                 "windows", filter_string
             ):
@@ -131,14 +125,12 @@ class PDBUtility(interfaces.configuration.VersionableInterface):
 
         vollog.debug(f"Using symbol library: {filter_string}")
 
-        # Set the discovered options
         join = interfaces.configuration.path_join
         context.config[join(config_path, "class")] = symbol_table_class
         context.config[join(config_path, "isf_url")] = isf_path
         parent_config_path = interfaces.configuration.parent_path(config_path)
         requirement_name = interfaces.configuration.path_head(config_path)
 
-        # Construct the appropriate symbol table
         requirement = requirements.SymbolTableRequirement(
             name=requirement_name, description="PDBUtility generated symbol table"
         )
@@ -170,33 +162,27 @@ class PDBUtility(interfaces.configuration.VersionableInterface):
         layer = context.layers[layer_name]
         mz_sig = layer.read(offset, 2)
 
-        # Check it is actually the MZ header
         if mz_sig != b"MZ":
             return None
 
         (nt_header_start,) = struct.unpack("<I", layer.read(offset + 0x3C, 4))
         pe_sig = layer.read(offset + nt_header_start, 2)
 
-        # Check it is actually the Nt Headers
         if pe_sig != b"PE":
             return None
 
         (optional_header_size,) = struct.unpack(
             "<H", layer.read(offset + nt_header_start + 0x14, 2)
         )
-        # Just enough to tell us the max size
         pe_header = layer.read(offset, nt_header_start + 0x16 + optional_header_size)
         pe_data = pefile.PE(data=pe_header)
         max_size = pe_data.OPTIONAL_HEADER.SizeOfImage
 
-        # Proper data
         virtual_data = layer.read(offset, max_size, pad=True)
         pe_data = pefile.PE(data=virtual_data)
 
-        # De-virtualize the memory
         sizeofHdrs = pe_data.OPTIONAL_HEADER.SizeOfHeaders
         physical_data = virtual_data[:sizeofHdrs]
-        # Might need to put them in order by PointerToRawData just validate they are in order
         for sect in pe_data.sections:
             physical_data += virtual_data[
                 sect.VirtualAddress : sect.VirtualAddress + sect.SizeOfRawData
@@ -209,7 +195,6 @@ class PDBUtility(interfaces.configuration.VersionableInterface):
         ):
             return None
 
-        # Swap the Pointer with the Address since the de-virtualization doesn't apply to the fields
         debug_entry = None
         for index in range(len(pe_data.DIRECTORY_ENTRY_DEBUG)):
             if pe_data.DIRECTORY_ENTRY_DEBUG[index].struct.Type == 2:
@@ -226,11 +211,10 @@ class PDBUtility(interfaces.configuration.VersionableInterface):
 
         pdb_name = debug_entry.PdbFileName.decode("utf-8").strip("\x00")
 
-        # Let pathlib do the filename extraction. This will likely always be a Windows path though.
         pdb_name = PureWindowsPath(pdb_name).name
 
         age = debug_entry.Age
-        guid = debug_entry.Signature_String[:32]  # Removes the Age from the GUID
+        guid = debug_entry.Signature_String[:32]
         return guid, age, pdb_name
 
     @classmethod
@@ -244,10 +228,8 @@ class PDBUtility(interfaces.configuration.VersionableInterface):
     ) -> None:
         """Attempts to download the PDB file, convert it to an ISF file and
         save it to one of the symbol locations."""
-        # Check for writability
         filter_string = os.path.join(pdb_name, guid + "-" + str(age))
         for path in symbols.__path__:
-            # Store any temporary files created by downloading PDB files
             tmp_files = []
             potential_output_filename = os.path.join(
                 path, "windows", filter_string + ".json.xz"
@@ -256,7 +238,6 @@ class PDBUtility(interfaces.configuration.VersionableInterface):
             try:
                 os.makedirs(os.path.dirname(potential_output_filename), exist_ok=True)
                 with lzma.open(potential_output_filename, "w") as of:
-                    # Once we haven't thrown an error, do the computation
                     filename = pdbconv.PdbRetreiver().retreive_pdb(
                         guid + str(age),
                         file_name=pdb_name,
@@ -280,7 +261,6 @@ class PDBUtility(interfaces.configuration.VersionableInterface):
                                 "utf-8",
                             )
                         )
-                        # After we've successfully written it out, record the fact so we don't clear it out
                         data_written = True
                     else:
                         vollog.warning(
@@ -294,10 +274,8 @@ class PDBUtility(interfaces.configuration.VersionableInterface):
                 )
                 continue
             finally:
-                # If something else failed, removed the symbol file so we don't pick it up in the future
                 if not data_written and os.path.exists(potential_output_filename):
                     os.remove(potential_output_filename)
-                # Clear out all the temporary file if we constructed one
                 for filename in tmp_files:
                     try:
                         os.remove(filename)
@@ -557,7 +535,6 @@ class PdbSignatureScanner(interfaces.layers.ScannerInterface):
                 - 1
             ]
             if pdb_name in self._pdb_names:
-                ## this ordering is intentional due to mixed endianness in the GUID
                 (
                     g3,
                     g2,

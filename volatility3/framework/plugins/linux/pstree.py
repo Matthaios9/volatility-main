@@ -1,6 +1,3 @@
-# This file is Copyright 2021 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 
@@ -20,7 +17,6 @@ class PsTree(interfaces.plugins.PluginInterface):
 
     @classmethod
     def get_requirements(cls):
-        # Since we're calling the plugin, make sure we have the plugin's requirements
         return [
             requirements.ModuleRequirement(
                 name="kernel",
@@ -63,7 +59,6 @@ class PsTree(interfaces.plugins.PluginInterface):
         proc = self._tasks.get(pid)
 
         while proc:
-            # we don't want swapper in the tree
             if proc.pid == 0:
                 break
 
@@ -75,8 +70,6 @@ class PsTree(interfaces.plugins.PluginInterface):
             if parent_pid in seen_ppids or proc.vol.offset in seen_offsets:
                 break
 
-            # only pid 1 (init/systemd) or 2 (kthreadd) should have swapper as a parent
-            # any other process with a ppid of 0 is smeared or terminated
             if parent_pid == 0 and proc.pid > 2:
                 vollog.debug(
                     "Smeared process with parent PID of 0 and PID greater than 2 ({proc.pid}) is being skipped."
@@ -119,7 +112,6 @@ class PsTree(interfaces.plugins.PluginInterface):
         for proc in tasks:
             self._tasks[proc.pid] = proc
 
-        # Build the child/level maps
         for pid in self._tasks:
             self.find_level(pid)
 

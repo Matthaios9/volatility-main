@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 """Objects are the core of volatility, and provide pythonic access to
 interpreted values of data from a layer."""
 
@@ -100,18 +97,8 @@ class ObjectInterface(metaclass=abc.ABCMeta):
             type_name: The name of the type structure for the object
             object_info: Basic information relevant to the object (layer, offset, member_name, parent, etc)
         """
-        # Since objects are likely to be instantiated often,
-        # we're reliant on type_checking to ensure correctness of context, offset and parent
-        # Everything else may be wrong, but that will get caught later on
 
-        # Add an empty dictionary at the start to allow objects to add their own data to the vol object
-        #
-        # NOTE:
-        # This allows objects to MASSIVELY MESS with their own internal representation!!!
-        # Changes to offset, type_name, etc should NEVER be done
-        #
 
-        # Normalize offsets
         mask = context.layers[object_info.layer_name].address_mask
         normalized_offset = object_info.offset & mask
 
@@ -126,7 +113,6 @@ class ObjectInterface(metaclass=abc.ABCMeta):
     @property
     def vol(self) -> ReadOnlyMapping:
         """Returns the volatility specific object information."""
-        # Wrap the outgoing vol in a read-only proxy
         return ReadOnlyMapping(self._vol)
 
     @abc.abstractmethod
@@ -159,7 +145,6 @@ class ObjectInterface(metaclass=abc.ABCMeta):
         .. note:: If new type name does not include a symbol table, the
            symbol table for the current object is used
         """
-        # TODO: Carefully consider the implications of casting and how it should work
         if constants.BANG not in new_type_name:
             symbol_table = self.get_symbol_table_name()
             new_type_name = symbol_table + constants.BANG + new_type_name
@@ -192,7 +177,6 @@ class ObjectInterface(metaclass=abc.ABCMeta):
             member_name: Name of the member to test access to determine if the member is valid or not
         """
         if self.has_member(member_name):
-            # noinspection PyBroadException
             with contextlib.suppress(Exception):
                 _ = getattr(self, member_name)
                 return True
@@ -295,7 +279,6 @@ class Template:
 
     def __init__(self, type_name: str, **arguments) -> None:
         """Stores the keyword arguments for later object creation."""
-        # Allow the updating of template arguments whilst still in template form
         super().__init__()
         empty_dict: Dict[str, Any] = {}
         self._vol = collections.ChainMap(

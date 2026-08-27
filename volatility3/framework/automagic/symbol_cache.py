@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import base64
 import datetime
 import json
@@ -24,7 +21,6 @@ vollog = logging.getLogger(__name__)
 BannersType = Dict[bytes, List[str]]
 
 
-### Identifiers
 
 
 class IdentifierProcessor:
@@ -93,7 +89,6 @@ class LinuxIdentifier(IdentifierProcessor):
         return None
 
 
-### CacheManagers
 
 
 class CacheManagerInterface(interfaces.configuration.VersionableInterface):
@@ -200,14 +195,11 @@ class SqliteCache(CacheManagerInterface):
                 f"INSERT INTO database_info VALUES ({constants.CACHE_SQLITE_SCHEMA_VERSION})"
             )
         elif schema_version["schema_version"] == constants.CACHE_SQLITE_SCHEMA_VERSION:
-            # All good, so pass and move on
             pass
         else:
             vollog.info(
                 f"Previous cache schema version found: {schema_version['schema_version']}"
             )
-            # TODO: Implement code if the schema changes
-            # Current this should never happen so we start over again
             database.close()
             os.unlink(path)
             return self._connect_storage(path)
@@ -319,7 +311,6 @@ class SqliteCache(CacheManagerInterface):
         new_locations = on_disk_locations.difference(cached_locations)
         missing_locations = cached_locations.difference(on_disk_locations)
 
-        # Missing entries
         if missing_locations:
             self._database.cursor().execute(
                 f"DELETE FROM cache WHERE location IN ({','.join(['?'] * len(missing_locations))})",
@@ -337,9 +328,8 @@ class SqliteCache(CacheManagerInterface):
             for row in result:
                 location = row["location"]
                 stored_timestamp = datetime.datetime.fromisoformat(row["cached"])
-                timestamp = stored_timestamp  # Default to requiring update
+                timestamp = stored_timestamp
 
-                # See if the file is a local URL type we can handle:
                 parsed = urllib.parse.urlparse(location)
                 pathname = None
                 if parsed.scheme == "file":
@@ -359,7 +349,6 @@ class SqliteCache(CacheManagerInterface):
                         "File location in database classed as local but not file/jar URL",
                     )
 
-                # If we're supposed to include it, and our last check is older than (or equal to) the file timestamp
                 if (
                     row["location"] in files_to_timestamp
                     and stored_timestamp < timestamp
@@ -368,14 +357,12 @@ class SqliteCache(CacheManagerInterface):
 
         idextractors = list(framework.class_subclasses(IdentifierProcessor))
 
-        # New or not recently updated
 
         files_to_process = new_locations.union(cache_update)
         number_files_to_process = len(files_to_process)
         cursor = self._database.cursor()
         try:
             for counter, location in enumerate(files_to_process):
-                # Open location
                 progress_callback(
                     counter * 100 / number_files_to_process,
                     f"Updating caches for {number_files_to_process} files...",
@@ -386,7 +373,6 @@ class SqliteCache(CacheManagerInterface):
                         hash = schemas.create_json_hash(json_obj)
                         identifier = None
 
-                        # Get stats
                         stats_base_types = len(json_obj.get("base_types", {}))
                         stats_types = len(json_obj.get("user_types", {}))
                         stats_enums = len(json_obj.get("enums", {}))
@@ -399,8 +385,6 @@ class SqliteCache(CacheManagerInterface):
                                 operating_system = idextractor.operating_system
                                 break
 
-                        # We don't try to validate schemas here, we do that on first use
-                        # Store in database
                         cursor.execute(
                             "INSERT OR REPLACE INTO cache (location, identifier, operating_system, hash,"
                             "stats_base_types, stats_types, stats_enums, stats_symbols, "
@@ -432,7 +416,6 @@ class SqliteCache(CacheManagerInterface):
         finally:
             self._database.commit()
 
-        # Remote Entries
 
         if not constants.OFFLINE and constants.REMOTE_ISF_URL:
             progress_callback(0, "Reading remote ISF list")
@@ -450,7 +433,7 @@ class SqliteCache(CacheManagerInterface):
                     identifier = identifier.rstrip()
                     identifier = (
                         identifier[:-1] if identifier.endswith(b"\x00") else identifier
-                    )  # Linux banners dumped by dwarf2json end with "\x00\n". If not stripped, the banner cannot match.
+                    )
                     cursor.execute(
                         "INSERT OR REPLACE INTO cache(identifier, location, operating_system, local, cached) VALUES (?, ?, ?, ?, datetime('now'))",
                         (identifier, location, operating_system, False),
@@ -505,18 +488,15 @@ def load_cache_manager(cache_file: Optional[str] = None) -> CacheManagerInterfac
     """Loads a cache manager based on a specific cache file"""
     if cache_file is None:
         cache_file = os.path.join(constants.CACHE_PATH, constants.IDENTIFIERS_FILENAME)
-    # Different implementations of cache
     if not os.path.exists(cache_file):
         raise ValueError("Non-existent cache file provided")
     with open(cache_file, "rb") as fp:
         header = fp.read(4)
         if header not in [b"SQLi"]:
             raise ValueError("Identifier file not in recognized format")
-    # Currently only one choice, so use that
     return SqliteCache(cache_file)
 
 
-### Automagic
 
 
 class SymbolCacheMagic(interfaces.automagic.AutomagicInterface):

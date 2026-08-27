@@ -1,6 +1,3 @@
-# This file is Copyright 2025 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import logging
 from typing import List, Iterable
 
@@ -21,7 +18,6 @@ class Windows(interfaces.plugins.PluginInterface):
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
-        # Since we're calling the plugin, make sure we have the plugin's requirements
         return [
             requirements.ModuleRequirement(
                 name="kernel",
@@ -55,7 +51,6 @@ class Windows(interfaces.plugins.PluginInterface):
         ) in windowstations.WindowStations.scan_window_stations(
             context, config_path, kernel_module_name
         ):
-            # for each window station, walk its list of desktops
             for desktop, desktop_name in winsta.desktops(kernel.symbol_table_name):
                 try:
                     top_window = desktop.pDeskInfo.spwnd
@@ -71,11 +66,9 @@ class Windows(interfaces.plugins.PluginInterface):
     def _generator(self):
         kernel_name = self.config["kernel"]
 
-        # call the implementation for finding windows and gather attributes
         for station_name, desktop_name, window, window_name in self.list_windows(
             self.context, self.config_path, kernel_name
         ):
-            # We need a valid process and session id for the window to display it
             process = window.get_process()
             process_name = None
             if process:
@@ -100,7 +93,6 @@ class Windows(interfaces.plugins.PluginInterface):
                 )
                 continue
 
-            # procedures can be empty, but if set, should be a valid pointer
             window_proc = window.get_window_procedure()
             if window_proc is None:
                 window_proc = renderers.NotAvailableValue()

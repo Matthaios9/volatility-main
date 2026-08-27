@@ -1,6 +1,3 @@
-# This file is Copyright 2023 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import enum
 import logging
@@ -84,8 +81,6 @@ class Vmscan(plugins.PluginInterface):
             ),
         ]
 
-    # Scan for VMCS structures based on the known VMCS structures
-    # found in symbols/vmcs directory
 
     def _gather_vmcs_structures(
         self, context: interfaces.context.ContextInterface, config_path: str
@@ -143,25 +138,19 @@ class Vmscan(plugins.PluginInterface):
             The list of failed criteria that the VMCS did not meet
         """
 
-        # The VMCS should have been constructed on the physical layer (even a nested VMCS)
         physical_layer_name = vmcs.vol.layer_name
 
         failed_tests: VMCSTest = VMCSTest(0)
-        # The abort field must be valid (generally 0, although other abort codes may exist)
         if context.layers[physical_layer_name].read(vmcs.vol.offset + 4, 4) not in [
             b"\x00\x00\x00\x00"
         ]:
             failed_tests |= VMCSTest.VMCS_ABORT_INVALID
-        # The vmcs link pointer is supposed to always be set
         if vmcs.vmcs_link_ptr != 0xFFFFFFFFFFFFFFFF:
             failed_tests |= VMCSTest.VMCS_LINK_PTR_IS_NOT_FS
-        # To have a VMCS the host needs the VTx bit set in CR4, this can false positive often when all bits are set
         if (vmcs.host_cr4 & 1 << 13) == 0:
             failed_tests |= VMCSTest.VMCS_HOST_CR4_NO_VTX
-        # The guest CR3 is *exceptionally* unlikely to be 0 and the guest cr4 is likely to have some bits unset
         if (vmcs.guest_cr3 == 0) or (vmcs.host_cr3 == 0):
             failed_tests |= VMCSTest.VMCS_CR3_IS_ZERO
-        # CR4 registers have certain bits reserved that should not be set
         if vmcs.guest_cr4 & 0xFFFFFFFFFF889000:
             failed_tests |= VMCSTest.VMCS_GUEST_CR4_RESERVED
 
@@ -172,16 +161,12 @@ class Vmscan(plugins.PluginInterface):
         return []
 
     def _generator(self):
-        # Gather VMCS structures
         structures = self._gather_vmcs_structures(self.context, self.config_path)
-        # Scan memory for them
         layer = self.context.layers[self.config["primary"]]
 
-        # Try to move down to the highest physical layer
         if layer.config.get("memory_layer"):
             layer = self.context.layers[layer.config["memory_layer"]]
 
-        # Run the scan
         for offset, match in layer.scan(
             self.context,
             PageStartScanner(list(structures.keys())),
@@ -209,7 +194,6 @@ class Vmscan(plugins.PluginInterface):
                             f"Potential {structures[match]} VMCS found at {vmcs.vol.offset:x} with failed criteria: {failed_list}"
                         )
             except (exceptions.InvalidAddressException, AttributeError):
-                # Not what we're looking for
                 continue
 
     def run(self):

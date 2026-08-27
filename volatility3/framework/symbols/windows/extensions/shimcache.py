@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 import struct
@@ -79,7 +76,6 @@ class SHIM_CACHE_ENTRY(objects.StructType):
             self._exec_flag = renderers.UnreadableValue()
 
         else:
-            # Always set to true for XP/2K3
             self._exec_flag = renderers.NotApplicableValue()
 
         return self._exec_flag
@@ -165,13 +161,10 @@ class SHIM_CACHE_ENTRY(objects.StructType):
         pointers in the LIST_ENTRY field are valid (similar to validation of
         ERESOURCE)"""
 
-        # shim entries on Windows XP do not have list entry attributes; in this case,
-        # perform a different set of validations
         try:
             if not hasattr(self, "ListEntry"):
                 return bool(self.last_modified and self.last_update and self.file_size)
 
-            # on some platforms ListEntry.Blink is null, so this cannot be validated
             if (
                 self.ListEntry.Flink != 0
                 and (

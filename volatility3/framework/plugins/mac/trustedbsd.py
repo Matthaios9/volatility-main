@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 from typing import List, Iterator, Any
@@ -58,8 +55,6 @@ class Trustedbsd(plugins.PluginInterface):
         )
 
         for i, ent in enumerate(entries):
-            # I don't know how this can happen, but the kernel makes this check all over the place
-            # the policy isn't useful without any ops so a rootkit can't abuse this
             try:
                 mpc = ent.mpc.dereference()
                 ops = mpc.mpc_ops.dereference()

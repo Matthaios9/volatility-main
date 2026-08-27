@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 """Volatility 3 Linux Constants.
 
 Linux-specific values that aren't found in debug symbols
@@ -9,19 +6,14 @@ Linux-specific values that aren't found in debug symbols
 import enum
 from dataclasses import dataclass
 
-# Exec argument limits
-# Ref: include/uapi/linux/binfmts.h (linux.git commit f6031913338f1dad5bd8cb7286ff4e53644b6940)
 MAX_ARG_STRLEN = 32 * 4096
 
 KERNEL_NAME = "__kernel__"
 
 """The value hard coded from the Linux Kernel (hence not extracted from the layer itself)"""
 
-# include/linux/sched.h
-PF_KTHREAD = 0x00200000  # I'm a kernel thread
+PF_KTHREAD = 0x00200000
 
-# Standard well-defined IP protocols.
-# ref: include/uapi/linux/in.h
 IP_PROTOCOLS = {
     0: "IP",
     1: "ICMP",
@@ -52,8 +44,6 @@ IP_PROTOCOLS = {
     262: "MPTCP",
 }
 
-# IPV6 extension headers
-# ref: include/uapi/linux/in6.h
 IPV6_PROTOCOLS = {
     0: "HOPBYHOP_OPTS",
     43: "ROUTING",
@@ -64,7 +54,6 @@ IPV6_PROTOCOLS = {
     135: "MOBILITY",
 }
 
-# ref: include/net/tcp_states.h
 TCP_STATES = (
     "",
     "ESTABLISHED",
@@ -81,7 +70,6 @@ TCP_STATES = (
     "TCP_NEW_SYN_RECV",
 )
 
-# ref: include/linux/net.h (socket_type enum)
 SOCK_TYPES = {
     1: "STREAM",
     2: "DGRAM",
@@ -92,8 +80,6 @@ SOCK_TYPES = {
     10: "PACKET",
 }
 
-# Address families
-# ref: include/linux/socket.h
 SOCK_FAMILY = (
     "AF_UNSPEC",
     "AF_UNIX",
@@ -142,12 +128,8 @@ SOCK_FAMILY = (
     "AF_XDP",
 )
 
-# Socket states
-# ref: include/uapi/linux/net.h
 SOCKET_STATES = ("FREE", "UNCONNECTED", "CONNECTING", "CONNECTED", "DISCONNECTING")
 
-# Netlink protocols
-# ref: include/uapi/linux/netlink.h
 NETLINK_PROTOCOLS = (
     "NETLINK_ROUTE",
     "NETLINK_UNUSED",
@@ -174,9 +156,6 @@ NETLINK_PROTOCOLS = (
     "NETLINK_SMC",
 )
 
-# Short list of Ethernet Protocol ID's.
-# ref: include/uapi/linux/if_ether.h
-# Used in AF_PACKET socket family
 ETH_PROTOCOLS = {
     0x0001: "ETH_P_802_3",
     0x0002: "ETH_P_AX25",
@@ -212,8 +191,6 @@ ETH_PROTOCOLS = {
     0x8100: "ETH_P_8021Q",
 }
 
-# Connection and socket states
-# ref: include/net/bluetooth/bluetooth.h
 BLUETOOTH_STATES = (
     "",
     "CONNECTED",
@@ -227,8 +204,6 @@ BLUETOOTH_STATES = (
     "CLOSED",
 )
 
-# Bluetooth protocols
-# ref: include/net/bluetooth/bluetooth.h
 BLUETOOTH_PROTOCOLS = (
     "L2CAP",
     "HCI",
@@ -240,7 +215,6 @@ BLUETOOTH_PROTOCOLS = (
     "AVDTP",
 )
 
-# Ref: include/uapi/linux/capability.h
 CAPABILITIES = (
     "chown",
     "dac_override",
@@ -287,17 +261,13 @@ CAPABILITIES = (
 
 ELF_MAX_EXTRACTION_SIZE = 1024 * 1024 * 1024 * 4 - 1
 
-# For IFA_* below - Ref: include/net/ipv6.h
 IPV6_ADDR_LOOPBACK = 0x0010
 IPV6_ADDR_LINKLOCAL = 0x0020
 IPV6_ADDR_SITELOCAL = 0x0040
-# For inet6_ifaddr - Ref: include/net/if_inet6.h
 IFA_HOST = IPV6_ADDR_LOOPBACK
 IFA_LINK = IPV6_ADDR_LINKLOCAL
 IFA_SITE = IPV6_ADDR_SITELOCAL
 
-# Only for kernels < 3.15 when the net_device_flags enum didn't exist
-# ref include/uapi/linux/if.h
 NET_DEVICE_FLAGS = {
     "IFF_UP": 0x1,
     "IFF_BROADCAST": 0x2,
@@ -321,7 +291,6 @@ NET_DEVICE_FLAGS = {
 }
 
 
-# Kernels >= 2.6.17. See IF_OPER_* in include/uapi/linux/if.h
 class IF_OPER_STATES(enum.Enum):
     """RFC 2863 - Network interface operational status"""
 
@@ -356,7 +325,6 @@ class ELF_CLASS(enum.IntEnum):
     ELFCLASS64 = 2
 
 
-# PTrace
 PT_OPT_FLAG_SHIFT = 3
 
 PTRACE_EVENT_FORK = 1
@@ -395,18 +363,13 @@ class PT_FLAGS(enum.Flag):
         return str(self).replace(self.__class__.__name__ + ".", "")
 
 
-# Boot time
 NSEC_PER_SEC = 1e9
 
 
-# Valid sizes for modules. Note that the Linux kernel does not define these values; they
-# are based on empirical observations of typical memory allocations for kernel modules.
-# We use this to verify that the found module falls within reasonable limits.
 MODULE_MAXIMUM_CORE_SIZE = 20000000
 MODULE_MAXIMUM_CORE_TEXT_SIZE = 20000000
 MODULE_MINIMUM_SIZE = 4096
 
-# Kallsyms
 KSYM_NAME_LEN = 512
 NM_TYPES_DESC = {
     "a": "Symbol is absolute and doesn't change during linking",
@@ -430,9 +393,7 @@ NM_TYPES_DESC = {
     "?": "Symbol type is unknown",
 }
 
-# VMCOREINFO
 VMCOREINFO_MAGIC = b"VMCOREINFO\x00"
-# Aligned to 4 bytes. See storenote() in kernels < 4.19 or append_kcore_note() in kernels >= 4.19
 VMCOREINFO_MAGIC_ALIGNED = VMCOREINFO_MAGIC + b"\x00"
 OSRELEASE_TAG = b"OSRELEASE="
 
@@ -501,19 +462,15 @@ Documentation :
     - taint_flags kernel constant
 """
 
-## ELF related constants
 
-# Elf Symbol Bindings
 STB_LOCAL = 0
 STB_GLOBAL = 1
 
-# Elf Symbol Types
 STT_NOTYPE = 0
 STT_OBJECT = 1
 STT_FUNC = 2
 STT_SECTION = 3
 
-# Elf Section Types
 SHT_NULL = 0
 SHT_PROGBITS = 1
 SHT_SYMTAB = 2
@@ -521,7 +478,6 @@ SHT_STRTAB = 3
 SHT_RELA = 4
 SHT_NOTE = 7
 
-# Elf Section Attributes
 SHF_WRITE = 1
 SHF_ALLOC = 2
 SHF_EXECINSTR = 4

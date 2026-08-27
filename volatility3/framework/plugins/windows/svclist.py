@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 
@@ -20,7 +17,6 @@ class SvcList(svcscan.SvcScan):
 
     _required_framework_version = (2, 0, 0)
 
-    # 2.0.0 - service_list signature changed
     _version = (2, 0, 0)
 
     def __init__(self, *args, **kwargs):
@@ -29,7 +25,6 @@ class SvcList(svcscan.SvcScan):
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
-        # Since we're calling the plugin, make sure we have the plugin's requirements
         return [
             requirements.VersionRequirement(
                 name="svcscan", component=svcscan.SvcScan, version=(4, 0, 0)

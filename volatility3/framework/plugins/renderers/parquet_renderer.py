@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import datetime
 import logging
 import sys
@@ -57,8 +54,6 @@ if ARROW_PRESENT:
                 bytes: pa.binary,
             }
 
-            # indicates if the output from the plugin is nested, e.g., pstree
-            # which would then need to be flattened
             self._is_tree_result = False
             self._node_id_counter = 0
 
@@ -71,7 +66,6 @@ if ARROW_PRESENT:
                 arrow_type = self._to_arrow_type[column.type]
                 fields.append(pa.field(column.name, arrow_type()))
 
-            # if the output is nested, e.g., windows.pstree
             if self._is_tree_result:
                 fields.append(pa.field("_vol_id", pa.uint64()))
                 fields.append(pa.field("_vol_parent_id", pa.uint64()))
@@ -127,7 +121,6 @@ if ARROW_PRESENT:
             writer.write_table(t)
             writer.close()
 
-            # Get the buffer bytes and write to output
             buf_bytes = buf.getvalue().to_pybytes()
             outfd.buffer.write(buf_bytes)
 
@@ -144,7 +137,6 @@ if ARROW_PRESENT:
                 node: interfaces.renderers.TreeNode,
                 accumulator: Tuple[Dict[str, Dict[str, Any]], List[Dict[str, Any]]],
             ) -> Tuple[Dict[str, Dict[str, Any]], List[Dict[str, Any]]]:
-                # Nodes always have a path value, giving them a path_depth of at least 1, we use max just in case
                 acc_map, final_tree = accumulator
                 node_dict: Dict[str, Any] = {"__children": []}
                 line = []
@@ -209,10 +201,8 @@ if ARROW_PRESENT:
             Returns:
                 Nothing
             """
-            # Write DataFrame to a temporary file-like object
             buf = pa.BufferOutputStream()
             pq.write_table(table, buf, compression="snappy")
 
-            # Get the buffer as a bytes object
             buf_bytes = buf.getvalue().to_pybytes()
             outfd.buffer.write(buf_bytes)

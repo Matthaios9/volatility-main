@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import codecs
 import contextlib
@@ -33,7 +30,6 @@ class UserAssist(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterfac
         self._userassist_type_name = "_VOL_USERASSIST_TYPES_7"
         self._reg_table_name = None
         self._win7 = None
-        # taken from http://msdn.microsoft.com/en-us/library/dd378457%28v=vs.85%29.aspx
         try:
             with open(
                 os.path.join(os.path.dirname(__file__), "userassist.json"), "rb"
@@ -84,7 +80,6 @@ class UserAssist(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterfac
         item["rawdata"] = userassist_data
 
         if self._win7 is None:
-            # if OS is still unknown at this point, return the default item which just has the rawdata
             return item
 
         if len(userassist_data) < self._userassist_size:
@@ -146,8 +141,6 @@ class UserAssist(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterfac
         ).size
 
     def _win7_or_later(self) -> bool:
-        # TODO: change this if there is a better way of determining the OS version
-        # _KUSER_SHARED_DATA.CookiePad is in Windows 6.1 (Win7) and later
         kernel = self.context.modules[self.config["kernel"]]
 
         return self.context.symbol_space.get_type(
@@ -168,7 +161,6 @@ class UserAssist(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterfac
         if self._win7 is None:
             with contextlib.suppress(exceptions.SymbolError):
                 self._win7 = self._win7_or_later()
-                # self._win7 will be None and only registry value rawdata will be output
 
         self._determine_userassist_type()
 
@@ -196,16 +188,13 @@ class UserAssist(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterfac
             vollog.warning("userassist_node_path did not return a list as expected")
             return None
         userassist_node = userassist_node_path[-1]
-        # iterate through the GUIDs under the userassist key
         for guidkey in userassist_node.get_subkeys():
-            # each guid key should have a Count key in it
             for countkey in guidkey.get_subkeys():
                 countkey_path = countkey.get_key_path()
                 countkey_last_write_time = conversion.wintime_to_datetime(
                     countkey.LastWriteTime.QuadPart
                 )
 
-                # output the parent Count key
                 result: Tuple[
                     int,
                     Tuple[
@@ -241,7 +230,6 @@ class UserAssist(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterfac
                 )
                 yield result
 
-                # output any subkeys under Count
                 for subkey in countkey.get_subkeys():
                     try:
                         subkey_name = subkey.get_name()
@@ -270,7 +258,6 @@ class UserAssist(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterfac
                     )
                     yield result
 
-                # output any values under Count
                 for value in countkey.get_values():
                     try:
                         value_name = value.get_name()
@@ -319,7 +306,6 @@ class UserAssist(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterfac
             self.context, self._config_path, "windows", "registry"
         )
 
-        # get all the user hive offsets or use the one specified
         for hive in hivelist.HiveList.list_hives(
             context=self.context,
             base_config_path=self.config_path,
@@ -346,7 +332,6 @@ class UserAssist(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterfac
                     )
                 )
 
-            # yield UnreadableValues when an exception occurs for a given hive_offset
             result = (
                 0,
                 (
@@ -369,7 +354,6 @@ class UserAssist(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterfac
     def generate_timeline(self):
         for row in self._generator():
             _depth, row_data = row
-            # check the name and the timestamp to not be empty
             if isinstance(row_data[5], str) and not isinstance(
                 row_data[10], renderers.NotApplicableValue
             ):

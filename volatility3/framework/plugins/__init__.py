@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 """All core generic plugins.
 
 These modules should only be imported from volatility3.plugins NOT
@@ -45,12 +42,10 @@ def construct_plugin(
         base_config_path,
         progress_callback=progress_callback,
     )
-    # Plugins always get their configuration stored under their plugin name
     plugin_config_path = interfaces.configuration.path_join(
         base_config_path, plugin.__name__
     )
 
-    # Check all the requirements and/or go back to the automagic step
     unsatisfied = plugin.unsatisfied(context, plugin_config_path)
     if unsatisfied:
         for error in errors:

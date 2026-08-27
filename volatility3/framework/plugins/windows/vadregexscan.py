@@ -1,6 +1,3 @@
-# This file is Copyright 2024 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 import re
@@ -25,7 +22,6 @@ class VadRegExScan(plugins.PluginInterface):
 
     @classmethod
     def get_requirements(cls) -> List[configuration.RequirementInterface]:
-        # Since we're calling the plugin, make sure we have the plugin's requirements
         return [
             requirements.ModuleRequirement(
                 name="kernel",
@@ -62,15 +58,12 @@ class VadRegExScan(plugins.PluginInterface):
         vollog.debug(f"RegEx Pattern: {regex_pattern}")
 
         for proc in procs:
-            # attempt to create a process layer for each proc
             proc_layer_name = proc.add_process_layer()
             if not proc_layer_name:
                 continue
 
-            # get the proc_layer object from the context
             proc_layer = self.context.layers[proc_layer_name]
 
-            # get process sections for scanning
             sections = []
             for vad in proc.get_vad_root().traverse():
                 base = vad.get_start()
@@ -85,17 +78,13 @@ class VadRegExScan(plugins.PluginInterface):
             ):
                 result_data = proc_layer.read(offset, self.MAXSIZE_DEFAULT, pad=True)
 
-                # reapply the regex in order to extract just the match
                 regex_result = re.match(regex_pattern, result_data)
 
                 if regex_result:
-                    # the match is within the results_data (e.g. it fits within MAXSIZE_DEFAULT)
-                    # extract just the match itself
                     regex_match = regex_result.group(0)
                     text_result = str(regex_match, encoding="UTF-8", errors="replace")
                     bytes_result = regex_match
                 else:
-                    # the match is not with the results_data (e.g. it doesn't fit within MAXSIZE_DEFAULT)
                     text_result = str(result_data, encoding="UTF-8", errors="replace")
                     bytes_result = result_data
 

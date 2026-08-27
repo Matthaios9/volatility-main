@@ -58,7 +58,6 @@ class ModuleGathererInterface(
 
     gatherer_return_type = Generator[Union[ModuleInfo, "extensions.module"], None, None]
 
-    # Must be set to a unique, descriptive name of the gathering technique or data structure source
     name = None
 
     @classmethod
@@ -293,13 +292,10 @@ class Modules(interfaces.configuration.VersionableInterface):
 
         run_results: Dict[ModuleGathererInterface, List[ModuleInfo]] = {}
 
-        # Walk each source gathering modules
         for gatherer in caller_wanted_gatherers:
             run_results[gatherer.name] = []
 
-            # process each module coming from back the current source
             for module in gatherer.gather_modules(context, kernel_module_name):
-                # the kernel sends back a ModuleInfo directly
                 if isinstance(module, ModuleInfo):
                     modinfo = module
                 else:
@@ -330,12 +326,10 @@ class Modules(interfaces.configuration.VersionableInterface):
         """
         vmlinux = context.modules[vmlinux_module_name]
         if vmlinux.has_symbol("mod_tree"):
-            # Kernel >= 5.19    58d208de3e8d87dbe196caf0b57cc58c7a3836ca
             mod_tree = vmlinux.object_from_symbol("mod_tree")
             modules_addr_min = mod_tree.addr_min
             modules_addr_max = mod_tree.addr_max
         elif vmlinux.has_symbol("module_addr_min"):
-            # 2.6.27 <= kernel < 5.19   3a642e99babe0617febb6f402e1e063479f489db
             modules_addr_min = vmlinux.object_from_symbol("module_addr_min")
             modules_addr_max = vmlinux.object_from_symbol("module_addr_max")
 
@@ -438,7 +432,6 @@ class Modules(interfaces.configuration.VersionableInterface):
                 continue
 
             try:
-                # This is just a pre-filter. Module readability and consistency are verified in module.is_valid()
                 self_referential_bytes = vmlinux_layer.read(
                     module_addr + offset_to_mkobj_mod, mod_size
                 )
@@ -569,7 +562,6 @@ class Modules(interfaces.configuration.VersionableInterface):
         """
         kernel = context.modules[vmlinux_name]
 
-        # All the integer type parameters
         pairs = {
             "param_get_invbool": "int",
             "param_get_bool": "int",
@@ -593,7 +585,6 @@ class Modules(interfaces.configuration.VersionableInterface):
 
             int_handlers[sym_address] = val_type
 
-        # Strings, arrays, booleans
         getters = {
             "param_get_string": None,
             "param_array_get": None,
@@ -628,7 +619,6 @@ class Modules(interfaces.configuration.VersionableInterface):
         predefined operations handler for particular parameter types.
         """
 
-        # Attempt to retrieve the `get` pointer. Bail if smeared
         try:
             if hasattr(param, "get"):
                 param_func = param.get
@@ -643,7 +633,6 @@ class Modules(interfaces.configuration.VersionableInterface):
 
         kernel = context.modules[vmlinux_name]
 
-        # For arrays, recursively get the value of each member as the type can be different
         if param_func == getters["param_array_get"]:
             array = param.arr
 
@@ -672,13 +661,11 @@ class Modules(interfaces.configuration.VersionableInterface):
                     )
                 )
 
-            # nothing was gathered
             if not element_vals:
                 return None
 
             return ",".join([str(ele) for ele in element_vals])
 
-        # strings types
         elif param_func in [getters["param_get_string"], getters["param_get_charp"]]:
             try:
                 if param_func == getters["param_get_string"]:
@@ -693,7 +680,6 @@ class Modules(interfaces.configuration.VersionableInterface):
                 )
                 return None
 
-        # The integer handles, which also encompass boolean handlers
         elif param_func in int_handlers:
             try:
                 int_value = kernel.object(
@@ -723,8 +709,6 @@ class Modules(interfaces.configuration.VersionableInterface):
 
             msg = f"Unknown kernel parameter handling function ({handler_symbol}) at address {param_func:#x} for module at {module.vol.offset:#x}"
 
-            # If a new kernel has a handler symbol we don't support then we want to always see that information
-            # If the handler doesn't map to a kernel symbol then its smeared/invalid
             if handler_symbol:
                 vollog.warning(msg)
             else:
@@ -759,7 +743,6 @@ class Modules(interfaces.configuration.VersionableInterface):
 
         int_handlers, getters = cls._get_param_handlers(context, vmlinux_name)
 
-        # Build the array of parameters
         param_array = kernel.object(
             object_type="array",
             offset=module.kp.dereference().vol.offset,
@@ -785,19 +768,8 @@ class Modules(interfaces.configuration.VersionableInterface):
             yield name, value
 
 
-# This module is responsible for producing an ELF file of a kernel module (LKM) loaded in memory
-# This extraction task is quite complicated as the Linux kernel discards the ELF header at load time
-# Due to this, to support static analysis, we must create an ELF header and proper file based on the sections
-# There are also several other significant complications that we must deal with when trying to extract an LKM
-# that can be analyzed with static analysis tools
-# First, the .strtab points somewhere random and is kept off the module structure, not with the other sections
-# Second, all of the symbols (.symtab) have mangled members that we must patch for anything to make sense
-# Third, the section name string table (.shstrtab) is not an allocated section, meaning its not in memory
-# Not having the .shstrtab makes analysis impossible-to-difficult for static analysis tools. To work around this,
-# we create the .shstrtab based on the sections in memory and then glue it in as the final section
 
 
-# ModuleExtract.extract_module is the entry point and only visible method for plugins
 class ModuleExtract(interfaces.configuration.VersionableInterface):
     """Extracts Linux kernel module structures into an analyzable ELF file"""
 
@@ -841,28 +813,23 @@ class ModuleExtract(interfaces.configuration.VersionableInterface):
         Spec: https://refspecs.linuxbase.org/elf/gabi4+/ch4.symtab.html
         """
         if sym.st_name > 0:
-            # Global symbol
             bind = linux_constants.STB_GLOBAL
 
             if sym_address == 0:
                 sect_type = linux_constants.STT_NOTYPE
             elif sect_name:
-                # rela = relocations
                 if sect_name.find(".text") != -1 and sect_name.find(".rela") == -1:
                     sect_type = linux_constants.STT_FUNC
                 else:
                     sect_type = linux_constants.STT_OBJECT
 
             else:
-                # outside the module being extracted
                 sect_type = linux_constants.STT_NOTYPE
 
         else:
-            # Local symbol
             bind = linux_constants.STB_LOCAL
             sect_type = linux_constants.STT_SECTION
 
-        # Build the st_info as ELF32_ST_INFO/ELF64_ST_INFO
         bind_bits = (bind << 4) & 0xF0
         type_bits = sect_type & 0xF
 
@@ -884,28 +851,21 @@ class ModuleExtract(interfaces.configuration.VersionableInterface):
         Static analysis tools do not understand these transformed values as they only make sense to the kernel loader
         We must de-mangle these to have analysis tools understand symbols (a key aspect)
         """
-        # Start by trying to map a symbol to its section
         sym_address = sym.st_value
         sect_info = cls._find_section(sections, sym_address)
 
         if not sect_info:
-            # Symbol does not point into the module being extracted
             sect_name, sect_index, sect_address = None, None, None
             st_value_int = sym_address
         else:
-            # relative address inside the section
             sect_name, sect_index, sect_address, _ = sect_info
             st_value_int = sym_address - sect_address
 
-        # Get the fixed st_value, st_info, and st_shndx that are broken in the mapped file
 
-        # formatted to be written into the extracted file
         st_value = struct.pack(st_fmt, st_value_int)
 
-        # returns formatted to be written into the extracted file
         st_info = cls._get_st_info_for_sym(sym, sym_address, sect_name)
 
-        # format to reference its section, if any
         if sect_name:
             st_shndx = struct.pack("<H", sect_index)
         else:
@@ -944,19 +904,15 @@ class ModuleExtract(interfaces.configuration.VersionableInterface):
         """
         kernel = context.modules[vmlinux_name]
 
-        # Gather the section information into a list
         section_lookups: List[Tuple[str, int, int, int]] = []
         for index, (address, name) in enumerate(original_sections.items()):
-            # We are fixing symtab references...
             if name == ".symtab":
                 continue
 
             size = section_sizes[address]
 
-            # Add 1 to account for leading NULL section
             section_lookups.append((name, index + 1, address, size))
 
-        # Build the array of symbols as they are in memory
         sym_type = kernel.get_type(sym_type_name)
 
         symbols = kernel.object(
@@ -967,35 +923,28 @@ class ModuleExtract(interfaces.configuration.VersionableInterface):
             absolute=True,
         )
 
-        # used to hold the new (fixed) symbol table
         sym_table_data = b""
 
-        # build a correct/normalized Elf32_Sym or Elf64_Sym for each symbol
         for sym in symbols:
-            # get the mangled fields' correct values
             sect_name, st_value, st_info, st_shndx = cls._get_fixed_sym_fields(
                 st_fmt, sym, section_lookups
             )
 
-            # these aren't mangled during loading
             st_name = struct.pack("<I", sym.st_name)
             st_other = struct.pack("B", sym.st_other)
             st_size = struct.pack(st_fmt, sym.st_size)
 
-            # The order as in the ELF specification. The order is not the same between 32 and 64 bit symbols
             if st_fmt == "<I":
                 sym_data = st_name + st_value + st_size + st_info + st_other + st_shndx
             else:
                 sym_data = st_name + st_info + st_other + st_shndx + st_value + st_size
 
-            # This should never happen regardless of smear or other issues in the data. We build the structure to spec.
             if len(sym_data) != sym_type.size:
                 vollog.error(
                     f"Size of sym_data is {len(sym_data)} expected {sym_type.size} for symbol at value {sym.st_value} in section {sect_name}"
                 )
                 return None
 
-            # add the symbol's data to the overall symbol table
             sym_table_data += sym_data
 
         if len(sym_table_data) == 0:
@@ -1028,8 +977,6 @@ class ModuleExtract(interfaces.configuration.VersionableInterface):
         modules_addr_max &= kernel_layer.address_mask
         original_sections = {}
         for index, section in enumerate(module.get_sections()):
-            # Extra sanity check, to prevent OOM on heavily smeared samples at line
-            # "size = next_address - address"
             if not (
                 modules_addr_min
                 <= section.address & kernel_layer.address_mask
@@ -1052,75 +999,52 @@ class ModuleExtract(interfaces.configuration.VersionableInterface):
             elf_hdr_type = "Elf32_Ehdr"
             st_fmt = "<I"
 
-        # At this point, we have the sections starting addresses and names,
-        # but the kernel does not track the size
-        # To recover the size, we sort by address and then use the next section as the boundary to calculate size
-        # .symtab (the symbol table) and .strtab (the strings table) require special handling.
-        # All others can be read with padding
 
-        # get the addresses in sorted order, can index into `original_sections` for names
         sorted_addresses = sorted(original_sections.keys())
 
-        # We need to track where .symtab is for symbol name offsets
         symtab_address = None
         strtab_index = None
 
-        # Section data starts after the file header
         file_offset = kernel.get_type(elf_hdr_type).vol.size
 
-        # The ordered set of sections along with their fixed data
         updated_sections: List[Tuple[str, int, int, bytes]] = []
 
-        # A mapping of section start addresses to sizes
-        # original_sections does not have this information for reasons explained above
         section_sizes: Dict[int, int] = {}
 
         for index, address in enumerate(sorted_addresses):
             sect_name = original_sections[address]
 
-            # Read out the string table. The full size is not kept, so we give each symbol's string up to 256 bytes
             if sect_name == ".strtab":
-                # Read out symbol strings, giving up to 256 bytes per symbol
                 data = kernel_layer.read(
                     module.section_strtab, module.num_symtab * 256, pad=True
                 )
 
-                # The string table should end with two NULLs, but the kernel does not enforce this
                 end_index = data.find(b"\x00\x00")
                 if end_index != -1:
                     data = data[: end_index + 1]
 
                 strtab_index = index
 
-            # The symbol table in memory is completely transformed and broken from how it appears on disk
-            # We need to process it last to fix the symbol table entries back to their correct values
             elif sect_name == ".symtab":
                 symtab_address = address
                 continue
             else:
-                # Compute based on the boundary of the next address-sorted section
                 try:
-                    # Get the next section in order
                     next_address = sorted_addresses[index + 1]
                     size = next_address - address
                 except IndexError:
-                    ## We are at the last section so we need to pick a size
                     size = 0x10000
                     vollog.debug(f"Defaulting section {sect_name} to size {size:#x}")
 
-                # Read the section normally..
                 data = kernel_layer.read(address, size, pad=True)
 
-            # store the section information in order
             updated_sections.append((sect_name, address, file_offset, data))
 
-            # Track sizes of each section
             section_sizes[address] = len(data)
 
             file_offset += len(data)
 
         if symtab_address:
-            # Perform the painful demangling of symbol table structures
             data = cls._fix_sym_table(
                 context,
                 vmlinux_name,
@@ -1138,7 +1062,6 @@ class ModuleExtract(interfaces.configuration.VersionableInterface):
 
             symtab_index = len(updated_sections)
 
-            # Manually add symtab with the correct data
             updated_sections.append((".symtab", symtab_address, file_offset, data))
 
         else:
@@ -1164,7 +1087,7 @@ class ModuleExtract(interfaces.configuration.VersionableInterface):
             e_ident = (
                 b"\x7f\x45\x4c\x46\x01\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00"
             )
-            e_machine_int = 3  # EM_X86_86
+            e_machine_int = 3
             e_ehsize_int = 52
             e_shentsize_int = 40
             header_size = 52
@@ -1173,18 +1096,18 @@ class ModuleExtract(interfaces.configuration.VersionableInterface):
             e_ident = (
                 b"\x7f\x45\x4c\x46\x02\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00"
             )
-            e_machine_int = 0x3E  # EM_X86_64
+            e_machine_int = 0x3E
             e_ehsize_int = 64
             e_shentsize_int = 64
             header_size = 64
 
-        e_type = struct.pack("<H", 1)  # relocatable
+        e_type = struct.pack("<H", 1)
         e_machine = struct.pack("<H", e_machine_int)
         e_version = struct.pack("<I", 1)
         e_entry = b"\x00" * int(
             bits / 8
-        )  # The .init sections are freed after module load
-        e_phoff = b"\x00" * int(bits / 8)  # No program headers
+        )
+        e_phoff = b"\x00" * int(bits / 8)
         e_shoff = struct.pack(fmt, sect_hdr_offset)
         e_flags = b"\x00\x00\x00\x00"
         e_ehsize = struct.pack("<H", e_ehsize_int)
@@ -1211,7 +1134,6 @@ class ModuleExtract(interfaces.configuration.VersionableInterface):
             + e_shstrndx
         )
 
-        # should never happen as we make the header ourselves
         if len(header) != header_size:
             vollog.error(
                 f"Making Elf header for arch {bits} created a header of {len(header)} bytes. Cannot proceed"
@@ -1253,8 +1175,6 @@ class ModuleExtract(interfaces.configuration.VersionableInterface):
 
         return sect_type_val
 
-    # all sections from memory are allocated (SHF_ALLOC)
-    # special check certain other sections to try and ensure extra flags are added where needed
     @classmethod
     def _calc_sect_flags(cls, name: str) -> int:
         """
@@ -1263,7 +1183,6 @@ class ModuleExtract(interfaces.configuration.VersionableInterface):
         sections are writable or executable manually, but that becomes very cumbersome
         and breaks initial analysis by the tool
         """
-        # All sections in memory are allocated (`A` in readelf -S)
         flags = linux_constants.SHF_ALLOC
 
         if name in [".text", ".init.text", ".exit.text", ".static_call.text"]:
@@ -1295,11 +1214,9 @@ class ModuleExtract(interfaces.configuration.VersionableInterface):
 
         Spec: https://refspecs.linuxbase.org/elf/gabi4+/ch4.sheader.html
         """
-        # looking for RELA sections
         if name.find(".rela.") != -1:
             return symtab_index
 
-        # per spec: "The section header index of the associated string table."
         elif sect_type == linux_constants.SHT_SYMTAB:
             return strtab_index
 
@@ -1312,11 +1229,9 @@ class ModuleExtract(interfaces.configuration.VersionableInterface):
 
         Spec: https://refspecs.linuxbase.org/elf/gabi4+/ch4.sheader.html
         """
-        # looking for RELA sections
         if name.find(".rela.") != -1:
             return 24
 
-        # per spec: "The section header index of the associated string table."
         elif sect_type == linux_constants.SHT_SYMTAB:
             if bits == 32:
                 return 16
@@ -1367,7 +1282,6 @@ class ModuleExtract(interfaces.configuration.VersionableInterface):
             sh_addralign = struct.pack(fmt, 1)
             sh_entsize = struct.pack(fmt, entsize)
 
-        # catch overflows of offset/address/size
         except struct.error:
             vollog.debug(
                 f"Unable to build section header for section {name} at address {address:#x}"
@@ -1387,7 +1301,6 @@ class ModuleExtract(interfaces.configuration.VersionableInterface):
             + sh_entsize
         )
 
-        # This should never happen regardless of smear or other issues in the data. We build the structure to spec.
         if len(data) != sect_size:
             vollog.error(
                 f"Size of section data is {len(data)} expected {sect_size} for section {name} at address {address:#x}"
@@ -1403,14 +1316,12 @@ class ModuleExtract(interfaces.configuration.VersionableInterface):
         vmlinux_name: str,
         module: extensions.module,
     ) -> Optional[bytes]:
-        # Bail early if bad address sent in
         try:
             hasattr(module.sect_attrs, "nsections")
         except exceptions.InvalidAddressException:
             vollog.debug(f"module at offset {module.vol.offset:#x} is paged out.")
             return None
 
-        # Gather sections
         parse_sections_result = cls._parse_sections(context, vmlinux_name, module)
         if parse_sections_result is None:
             return None
@@ -1418,7 +1329,6 @@ class ModuleExtract(interfaces.configuration.VersionableInterface):
 
         kernel = context.modules[vmlinux_name]
 
-        # Figure out header sizes
         if symbols.symbol_table_is_64bit(context, kernel.symbol_table_name):
             header_type = "Elf64_Ehdr"
             section_type = "Elf64_Shdr"
@@ -1431,30 +1341,20 @@ class ModuleExtract(interfaces.configuration.VersionableInterface):
         header_type_size = kernel.get_type(header_type).size
         section_type_size = kernel.get_type(section_type).size
 
-        # Per Linux-spec, all LKMs must start with a null section header
-        # This buffer is used to hold the headers as they are built
         sections_headers = b"\x00" * section_type_size
 
-        # Holder of the data of the sections
         sections_data = b""
 
-        # the .shstrtab section is "\x00" + section name for each section
-        # followed by a terminating null.
-        # It starts with the null string (\x00)
         shstrtab_data = b"\x00"
 
-        # Track where we end the sections and data to glue `.shstrtab` after
         last_file_offset = None
         last_sect_size = None
 
-        # Start at 1 in the string table
         name_index = 1
 
-        # Create the actual section headers
         for index, (name, address, file_offset, section_data) in enumerate(
             updated_sections
         ):
-            # Make the section header
             header_bytes = cls._make_section_header(
                 bits,
                 name_index,
@@ -1469,25 +1369,18 @@ class ModuleExtract(interfaces.configuration.VersionableInterface):
                 vollog.debug(f"make_section_header failed for section {name}")
                 return None
 
-            # ndex into the string table
             name_index += len(name) + 1
 
-            # concatenate the header and section bytes
             sections_headers += header_bytes
             sections_data += section_data
 
-            # track where we are so .shstrtab goes into correct offset
             last_file_offset = file_offset
             last_sect_size = len(section_data)
 
-            # append each section name to what will become .shstrtab
             shstrtab_data += bytes(name, encoding="utf8") + b"\x00"
 
-        # stick our own section reference string at end
-        # name_index points to the end of the last section string after the loop ends
         shstrtab_data += b".shstrtab\x00"
 
-        # create our .shstrtab section so sections have names
         sections_headers += cls._make_section_header(
             bits,
             name_index,
@@ -1515,7 +1408,6 @@ class ModuleExtract(interfaces.configuration.VersionableInterface):
             )
             return None
 
-        # Return our beautiful, hand-crafted, farm raised ELF file
         return header + sections_data + sections_headers
 
 
@@ -1573,7 +1465,6 @@ class ModuleGathererScanner(ModuleGathererInterface):
             context, kernel_module_name
         )
 
-        # Send in an empty list to not filter on any modules
         yield from Modules.get_hidden_modules(
             context=context,
             vmlinux_module_name=kernel_module_name,
@@ -1622,9 +1513,6 @@ class ModuleGatherers(
 
     framework.require_interface_version(*_required_framework_version)
 
-    # Valid sources of cores kernel module gatherers to send to `run_module_scanners`
-    # With few exceptions, rootkit checking plugins want all sources
-    # This provides a stable identifier as new sources are added over time
     all_gatherers_identifier = [
         ModuleGathererLsmod,
         ModuleGathererSysFs,
@@ -1636,7 +1524,6 @@ class ModuleGatherers(
     def get_requirements(cls):
         reqs = []
 
-        # for now, all versions are 1, this will be broken out if/when that changes
         for gatherer in ModuleGatherers.all_gatherers_identifier:
             reqs.append(
                 requirements.VersionRequirement(

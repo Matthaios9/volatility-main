@@ -1,8 +1,4 @@
-# This file is Copyright 2024 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
-# This module attempts to locate windows console histories.
 
 import logging
 import struct
@@ -28,7 +24,6 @@ class CmdScan(interfaces.plugins.PluginInterface):
 
     @classmethod
     def get_requirements(cls):
-        # Since we're calling the plugin, make sure we have the plugin's requirements
         return [
             requirements.ModuleRequirement(
                 name="kernel",
@@ -152,7 +147,6 @@ class CmdScan(interfaces.plugins.PluginInterface):
 
             sections = cls.get_filtered_vads(conhost_proc)
             found_history_for_proc = False
-            # scan for potential _COMMAND_HISTORY structures by using the CommandHistorySize
             for max_history_value in max_history:
                 max_history_bytes = struct.pack("H", max_history_value)
                 vollog.debug(
@@ -264,9 +258,6 @@ class CmdScan(interfaces.plugins.PluginInterface):
                         found_history_for_proc = True
                         yield conhost_proc, command_history, command_history_properties
 
-            # if found_history_for_proc is still False, then none of the scanned locations found
-            # a valid _COMMAND_HISTORY for the process, so yield the process and some empty data
-            # so the process can at least be reported that it was found with no history
             if not found_history_for_proc:
                 yield conhost_proc, command_history or None, []
 

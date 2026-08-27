@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import re
 from typing import Generator, List, Tuple, Dict, Optional
 
@@ -24,8 +21,6 @@ class BytesScanner(layers.ScannerInterface):
         where the needle is found."""
         find_pos = data.find(self.needle)
         while find_pos >= 0:
-            # Ensure that if we're in the overlap, we don't report it
-            # It'll be returned when the next block is scanned
             if find_pos < self.chunk_size:
                 yield find_pos + data_offset
             find_pos = data.find(self.needle, find_pos + 1)
@@ -80,12 +75,10 @@ class MultiStringScanner(layers.ScannerInterface):
             trie.setdefault(char, {})
             trie = trie[char]
 
-        # Mark the end of a string
         trie[-1] = None
 
     def _process_trie(self, trie: Optional[Dict[int, Optional[Dict]]]) -> bytes:
         if trie is None or len(trie) == 1 and -1 in trie:
-            # We've reached the end of this path, return the empty byte string
             return b""
 
         choices = []
@@ -93,7 +86,6 @@ class MultiStringScanner(layers.ScannerInterface):
         finished = False
 
         for entry in sorted(trie):
-            # Clump together different paths
             if entry >= 0:
                 remainder = self._process_trie(trie[entry])
                 if remainder:
@@ -101,7 +93,6 @@ class MultiStringScanner(layers.ScannerInterface):
                 else:
                     suffixes.append(re.escape(bytes([entry])))
             else:
-                # If we've finished one of the strings at this point, remember it for later
                 finished = True
 
         if len(suffixes) == 1:
@@ -110,16 +101,13 @@ class MultiStringScanner(layers.ScannerInterface):
             choices.append(b"[" + b"".join(suffixes) + b"]")
 
         if len(choices) == 0:
-            # If there's none, return the empty byte string
             response = b""
         elif len(choices) == 1:
-            # If there's only one return it
             response = choices[0]
         else:
             response = b"(?:" + b"|".join(choices) + b")"
 
         if finished:
-            # We finished one string, so everything after this is optional
             response = b"(?:" + response + b")?"
 
         return response

@@ -1,6 +1,3 @@
-# This file is Copyright 2025 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import logging
 import dataclasses
 from typing import List, Iterator
@@ -101,9 +98,7 @@ class PsCallStack(plugins.PluginInterface):
 
         pointer_size = vmlinux.get_type("pointer").size
 
-        thread_size_order = 2  # Safe since kernel 3.15
-        # thread_size_order +=1  # If CONFIG_KASAN is enabled in kernels >= 4.0, default: DISABLED
-        # thread_size_order +=1  # If CONFIG_KASAN_EXTRA is enabled in kernels >= 4.19, default: DISABLED
+        thread_size_order = 2
         thread_size = vmlinux_layer.page_size << thread_size_order
         task_base_of_stack = vmlinux_layer.canonicalize(task.stack)
         task_top_of_stack = task_base_of_stack + thread_size

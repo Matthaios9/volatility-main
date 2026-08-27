@@ -1,6 +1,3 @@
-# This file is Copyright 2020 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import logging
 from typing import Iterable, Optional
 
@@ -40,7 +37,6 @@ class List_Files(plugins.PluginInterface):
 
     @classmethod
     def _vnode_name(cls, vnode: interfaces.objects.ObjectInterface) -> Optional[str]:
-        # roots of mount points have special name handling
         if vnode.v_flag & 1 == 1:
             v_name = vnode.full_path()
         else:
@@ -53,8 +49,6 @@ class List_Files(plugins.PluginInterface):
 
     @classmethod
     def _get_parent(cls, context, vnode):
-        # root entries do not have parents
-        # and parents of normal files can be smeared
         try:
             parent = vnode.v_parent.dereference()
         except exceptions.InvalidAddressException:
@@ -85,7 +79,6 @@ class List_Files(plugins.PluginInterface):
         added = False
 
         if key not in loop_vnodes:
-            # We can't do anything with a no-name vnode
             v_name = cls._vnode_name(vnode)
             if v_name is None:
                 return added
@@ -144,7 +137,6 @@ class List_Files(plugins.PluginInterface):
     ) -> Iterable[interfaces.objects.ObjectInterface]:
         loop_vnodes = {}
 
-        # iterate each vnode source from each mount
         list_mounts = mount.Mount.list_mounts(context, kernel_module_name)
         for mnt in list_mounts:
             cls._walk_vnodelist(context, mnt.mnt_vnodelist, loop_vnodes)
@@ -166,7 +158,6 @@ class List_Files(plugins.PluginInterface):
             if parent_offset is None:
                 parent_offset = 0
 
-            # circular references from smear
             elif parent_offset in seen_offsets:
                 path = []
                 break

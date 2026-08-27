@@ -1,8 +1,4 @@
-# This file is Copyright 2025 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
-# This file contains the Deprecation class used to deprecate methods in an orderly manner
 
 import warnings
 import functools
@@ -55,7 +51,6 @@ def deprecated_method(
         @functools.wraps(deprecated_func)
         def wrapper(*args, **kwargs):
             nonlocal replacement, replacement_version, additional_information
-            # Prevent version mismatches between deprecated (proxy) methods and the ones they proxy
             if (
                 replacement_version is not None
                 and callable(replacement)
@@ -63,12 +58,10 @@ def deprecated_method(
             ):
                 replacement_base_class = replacement.__self__
 
-                # Verify that the base class inherits from VersionableInterface
                 if inspect.isclass(replacement_base_class) and issubclass(
                     replacement_base_class,
                     interfaces.configuration.VersionableInterface,
                 ):
-                    # SemVer check
                     if not versionutils.matches_required(
                         replacement_version, replacement_base_class.version
                     ):
@@ -81,7 +74,6 @@ def deprecated_method(
 
             deprecation_msg = f'Method "{deprecated_func.__module__ + "." + deprecated_func.__qualname__}" is deprecated and will be removed in the first release after {removal_date}, use "{replacement.__module__ + "." + replacement.__qualname__}" instead. {additional_information}'
             warnings.warn(deprecation_msg, FutureWarning)
-            # Return the wrapped function with its original arguments
             return deprecated_func(*args, **kwargs)
 
         return wrapper

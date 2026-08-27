@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 from volatility3.framework import renderers, interfaces, exceptions
 from volatility3.framework.configuration import requirements
@@ -18,7 +15,7 @@ class Maps(interfaces.plugins.PluginInterface):
 
     _required_framework_version = (2, 0, 0)
     _version = (1, 1, 0)
-    MAXSIZE_DEFAULT = 1024 * 1024 * 1024  # 1 Gb
+    MAXSIZE_DEFAULT = 1024 * 1024 * 1024
 
     @classmethod
     def get_requirements(cls):
@@ -120,13 +117,11 @@ class Maps(interfaces.plugins.PluginInterface):
             return None
         vm_size = vm_end - vm_start
 
-        # check if vm_size is negative, this should never happen.
         if vm_size < 0:
             vollog.warning(
                 f"Skip virtual memory dump for pid {pid} between {vm_start:#x}-{vm_end:#x} as {vm_size} is negative."
             )
             return None
-        # check if vm_size is larger than the maxsize limit, and therefore is not saved out.
         if maxsize <= vm_size:
             vollog.warning(
                 f"Skip virtual memory dump for pid {pid} between {vm_start:#x}-{vm_end:#x} as {vm_size} is larger than maxsize limit of {maxsize}"
@@ -151,12 +146,10 @@ class Maps(interfaces.plugins.PluginInterface):
     def _generator(self, tasks):
         address_list = self.config.get("address", None)
         if not address_list:
-            # do not filter as no address_list was supplied
             def vma_filter_func(_):
                 return True
 
         else:
-            # filter for any vm_start that matches the supplied address config
             def vma_filter_function(task: interfaces.objects.ObjectInterface) -> bool:
                 addrs_in_vma = [
                     addr
@@ -164,7 +157,6 @@ class Maps(interfaces.plugins.PluginInterface):
                     if task.links.start <= addr <= task.links.end
                 ]
 
-                # if any of the user supplied addresses would fall within this vma return true
                 return bool(addrs_in_vma)
 
             vma_filter_func = vma_filter_function

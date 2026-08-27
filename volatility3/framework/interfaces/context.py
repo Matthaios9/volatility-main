@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 """Defines an interface for contexts, which hold the core components that a
 plugin will operate upon when running.
 
@@ -29,7 +26,6 @@ class ContextInterface(metaclass=ABCMeta):
     def __init__(self) -> None:
         """Initializes the context with a symbol_space."""
 
-    # ## Symbol Space Functions
 
     @property
     @abstractmethod
@@ -44,7 +40,6 @@ class ContextInterface(metaclass=ABCMeta):
         This object must support the :class:`~volatility3.framework.interfaces.symbols.SymbolSpaceInterface`
         """
 
-    # ## Memory Functions
 
     @property
     @abstractmethod
@@ -78,7 +73,6 @@ class ContextInterface(metaclass=ABCMeta):
         """
         self.layers.add_layer(layer)
 
-    # ## Object Factory Functions
 
     @abstractmethod
     def object(
@@ -193,7 +187,6 @@ class ModuleInterface(interfaces.configuration.ConfigurableInterface):
                 self._native_layer_name
             ].build_configuration()
 
-        # Modules are constructable, and therefore require a class configuration variable
         config["class"] = self.__class__.__module__ + "." + self.__class__.__name__
 
         for subconfig in subconfigs:

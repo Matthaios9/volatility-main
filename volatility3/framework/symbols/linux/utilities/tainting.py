@@ -98,7 +98,6 @@ class Tainting(interfaces.configuration.VersionableInterface):
                 c_true = chr(taint_flag.c_true)
                 c_false = chr(taint_flag.c_false)
             except ValueError:
-                # thrown when the c_true or c_false values are out of range
                 continue
 
             if taints & (1 << taint_bit):

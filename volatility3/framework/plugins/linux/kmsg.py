@@ -1,6 +1,3 @@
-# This file is Copyright 2021 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import re
 import logging
 from abc import ABC, abstractmethod
@@ -21,40 +18,40 @@ vollog = logging.getLogger(__name__)
 
 
 class DescStateEnum(Enum):
-    desc_miss = -1  # ID mismatch (pseudo state)
-    desc_reserved = 0x0  # reserved, in use by writer
-    desc_committed = 0x1  # committed by writer, could get reopened
-    desc_finalized = 0x2  # committed, no further modification allowed
-    desc_reusable = 0x3  # free, not yet used by any writer
+    desc_miss = -1
+    desc_reserved = 0x0
+    desc_committed = 0x1
+    desc_finalized = 0x2
+    desc_reusable = 0x3
 
 
 class ABCKmsg(ABC):
     """Kernel log buffer reader"""
 
     LEVELS = (
-        "emerg",  # system is unusable
-        "alert",  # action must be taken immediately
-        "crit",  # critical conditions
-        "err",  # error conditions
-        "warn",  # warning conditions
-        "notice",  # normal but significant condition
-        "info",  # informational
-        "debug",  # debug-level messages
+        "emerg",
+        "alert",
+        "crit",
+        "err",
+        "warn",
+        "notice",
+        "info",
+        "debug",
     )
 
     FACILITIES = (
-        "kern",  # kernel messages
-        "user",  # random user-level messages
-        "mail",  # mail system
-        "daemon",  # system daemons
-        "auth",  # security/authorization messages
-        "syslog",  # messages generated internally by syslogd
-        "lpr",  # line printer subsystem
-        "news",  # network news subsystem
-        "uucp",  # UUCP subsystem
-        "cron",  # clock daemon
-        "authpriv",  # security/authorization messages (private)
-        "ftp",  # FTP daemon
+        "kern",
+        "user",
+        "mail",
+        "daemon",
+        "auth",
+        "syslog",
+        "lpr",
+        "news",
+        "uucp",
+        "cron",
+        "authpriv",
+        "ftp",
     )
 
     def __init__(
@@ -65,7 +62,7 @@ class ABCKmsg(ABC):
         self._context = context
         self._config = config
         self.vmlinux = context.modules[self._config["kernel"]]
-        self.layer_name = self.vmlinux.layer_name  # type: ignore
+        self.layer_name = self.vmlinux.layer_name
         self.long_unsigned_int_size = self.vmlinux.get_type("pointer").size
 
     @classmethod
@@ -86,7 +83,7 @@ class ABCKmsg(ABC):
         """
         vmlinux = context.modules[config["kernel"]]
 
-        kmsg_inst = None  # type: ignore
+        kmsg_inst = None
         for subclass in class_subclasses(cls):
             if not subclass.symtab_checks(vmlinux=vmlinux):
                 vollog.log(
@@ -103,8 +100,6 @@ class ABCKmsg(ABC):
             )
             kmsg_inst = subclass(context=context, config=config)
             yield from kmsg_inst.run()
-            # So far, it only allows a single implementation to be executed for each
-            # specific kernel.
             break
 
         if kmsg_inst is None:
@@ -148,25 +143,12 @@ class ABCKmsg(ABC):
         return txt.decode(encoding="utf8", errors="replace")
 
     def nsec_to_sec_str(self, nsec: int) -> str:
-        # See kernel/printk/printk.c:print_time()
-        #   Here, we could simply do:
-        #       "%.6f" % (nsec / 1000000000.0)
-        #   However, that will cause a roundoff error. For instance, using
-        #   17110365556 as input, the above will result in 17.110366.
-        #   While the kernel print_time function will result in 17.110365.
-        #   This might seem insignificant but it could cause some issues
-        #   when compared with userland tool results or when used in
-        #   timelines.
         return f"{nsec // 1000000000}.{(nsec % 1000000000) // 1000:06}"
 
     def get_timestamp_in_sec_str(self, obj) -> str:
-        # obj could be log, printk_log or printk_info
         return self.nsec_to_sec_str(obj.ts_nsec)
 
     def get_caller(self, obj) -> Optional[str]:
-        # In some kernel versions, it's only available if CONFIG_PRINTK_CALLER is defined.
-        # caller_id is a member of printk_log struct from 5.1 to the latest 5.9
-        # From kernels 5.10 on, it's a member of printk_info struct
         if obj.has_member("caller_id"):
             return self.get_caller_text(obj.caller_id)
 
@@ -178,7 +160,6 @@ class ABCKmsg(ABC):
         return caller
 
     def get_prefix(self, obj) -> Tuple[int, int, str, Optional[str]]:
-        # obj could be log, printk_log or printk_info
         return (
             obj.facility,
             obj.level,
@@ -240,14 +221,10 @@ class Kmsg_pre_3_5(ABCKmsg):
         for log_buf_line in log_buf_lines:
             m = re.match(r"<(\d+)>\[\s*(\d+\.\d+)\]\s(.*?)$", log_buf_line)
             if not m:
-                # If there was a wrap-around in the ring buffer, it will find
-                # remnants at the top. As those remnants do not conform to the
-                # expected line format, they are discarded
                 continue
 
             level_facility_str, timestamp_str, line = m.groups()
             level_facility = int(level_facility_str)
-            # The lower 3 bit are the log level, the rest are the log facility
             level = level_facility & 7
             facility = level_facility >> 3
             level_txt = self.get_level_text(level)
@@ -302,19 +279,7 @@ class Kmsg_3_5_to_3_11(ABCKmsg):
             yield " " + chunk.decode(encoding="utf8", errors="replace")
 
     def run(self) -> Iterator[Tuple[str, str, str, Optional[str], str]]:
-        # First, the ring buffer size is determined in the kernel configuration
-        # by CONFIG_LOG_BUF_SHIFT. This static buffer is held in the '__log_buf'
-        # global variable, with 'log_buf' serving as a pointer to it.
-        # The user can also update this size using 'log_buf_len' in the
-        # kernel boot parameters. Additionally, in SMP systems with over 64 CPUs,
-        # the ring buffer size dynamically allocates based on the number of CPUs,
-        # following CONFIG_LOG_CPU_MAX_BUF_SHIFT.
-        # In the last two cases mentioned above, the 'log_buf' pointer is
-        # updated to this new buffer. The original static buffer in '__log_buf'
-        # remains unused. Therefore, it is crucial to read from 'log_buf' rather
-        # than '__log_buf'.
 
-        # This can happen on kernels where log_buf is declared twice
         try:
             log_buf_ptr = self.vmlinux.object_from_symbol("log_buf")
         except exceptions.InvalidAddressException:
@@ -335,16 +300,13 @@ class Kmsg_3_5_to_3_11(ABCKmsg):
             end_idx = log_buf_len
 
         while cur_idx < end_idx:
-            msg_offset = log_buf_ptr + cur_idx  # type: ignore
+            msg_offset = log_buf_ptr + cur_idx
             msg = self.vmlinux.object(
                 object_type=log_struct_name, offset=msg_offset, absolute=True
             )
 
             try:
                 if msg.len == 0:
-                    # As per kernel/printk.c:
-                    # A length == 0 for the next message indicates a wrap-around to
-                    # the beginning of the buffer.
                     cur_idx = 0
                     end_idx = log_next_idx
                 else:
@@ -438,21 +400,16 @@ class Kmsg_5_10_to_(ABCKmsg):
         begin = desc.text_blk_lpos.begin % text_data_mask
         end = desc.text_blk_lpos.next % text_data_mask
 
-        # This record doesn't contain text
         if begin & 1:
             return None
 
-        # This means a wrap-around to the beginning of the buffer
         if begin > end:
             begin = 0
 
-        # Each element in the ringbuffer is "ID + data".
-        # See prb_data_ring struct
         desc_id_size = self.long_unsigned_int_size
         text_start = begin + desc_id_size
         offset = text_data_ring.data + text_start
 
-        # Safety first ;)
         text_len = min(info.text_len, end - begin)
 
         return self.get_string(offset, text_len)
@@ -472,7 +429,6 @@ class Kmsg_5_10_to_(ABCKmsg):
             yield f" DEVICE={dict_text}"
 
     def run(self) -> Iterator[Tuple[str, str, str, Optional[str], str]]:
-        # static struct printk_ringbuffer *prb = &printk_rb_static;
         ringbuffers = self.vmlinux.object_from_symbol("prb").dereference()
 
         desc_ring = ringbuffers.desc_ring
@@ -497,7 +453,6 @@ class Kmsg_5_10_to_(ABCKmsg):
             layer_name=self.layer_name,
         )
 
-        # See kernel/printk/printk_ringbuffer.h
         desc_state_var_bytes_sz = self.long_unsigned_int_size
         desc_state_var_bits_sz = desc_state_var_bytes_sz * 8
         desc_flags_shift = desc_state_var_bits_sz - 2
@@ -508,8 +463,8 @@ class Kmsg_5_10_to_(ABCKmsg):
         end_id = None
         while cur_id != end_id:
             end_id = desc_ring.head_id.counter
-            desc = desc_arr[cur_id % desc_count]  # type: ignore
-            info = info_arr[cur_id % desc_count]  # type: ignore
+            desc = desc_arr[cur_id % desc_count]
+            info = info_arr[cur_id % desc_count]
             desc_state = DescStateEnum((desc.state_var.counter >> desc_flags_shift) & 3)
             if desc_state in (
                 DescStateEnum.desc_committed,
@@ -580,4 +535,4 @@ class Kmsg(interfaces.plugins.PluginInterface):
                 ("line", str),
             ],
             self._generator(),
-        )  # type: ignore
+        )

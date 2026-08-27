@@ -1,6 +1,3 @@
-# This file is Copyright 2025 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import logging
 from typing import List, Iterable
 
@@ -24,7 +21,6 @@ class Desktops(interfaces.plugins.PluginInterface):
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
-        # Since we're calling the plugin, make sure we have the plugin's requirements
         return [
             requirements.ModuleRequirement(
                 name="kernel",
@@ -59,9 +55,7 @@ class Desktops(interfaces.plugins.PluginInterface):
         ) in windowstations.WindowStations.scan_window_stations(
             context, config_path, kernel_module_name
         ):
-            # for each window station, walk its list of desktops
             for desktop, desktop_name in winsta.desktops(kernel.symbol_table_name):
-                # for each desktop, walk its threads
                 for _thread, process_name, process_pid in desktop.get_threads():
                     yield (
                         format_hints.Hex(desktop.vol.offset),
@@ -75,8 +69,6 @@ class Desktops(interfaces.plugins.PluginInterface):
     def _generator(self):
         kernel_name = self.config["kernel"]
 
-        # call the implementation for finding desktops
-        # yield the information, which will include the owning window station and process
         for desktop_info in self.implementation(
             self.context, self.config_path, kernel_name
         ):

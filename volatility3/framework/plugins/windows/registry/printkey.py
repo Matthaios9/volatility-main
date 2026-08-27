@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import datetime
 import logging
@@ -166,7 +163,6 @@ class PrintKey(interfaces.plugins.PluginInterface):
                     vollog.debug(excp)
                     key_node_name = renderers.UnreadableValue()
 
-                # if the item is a subkey, use the LastWriteTime of that subkey
                 last_write_time = conversion.wintime_to_datetime(
                     node.LastWriteTime.QuadPart
                 )
@@ -270,7 +266,6 @@ class PrintKey(interfaces.plugins.PluginInterface):
             hive_offsets=hive_offsets,
         ):
             try:
-                # Walk it
                 if key is not None:
                     node_path = hive.get_key(key, return_list=True)
                 else:

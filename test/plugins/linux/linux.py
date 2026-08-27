@@ -189,8 +189,6 @@ class TestLinuxCapabilities:
         )
 
         if rc != 0 and err.count(b"Unsupported kernel capabilities implementation") > 0:
-            # The linux-sample-1.bin kernel implementation isn't supported.
-            # However, we can still check that the plugin requirements are met.
             return None
 
         assert rc == 0
@@ -203,8 +201,6 @@ class TestLinuxCheckCreds:
             "linux.malware.check_creds.Check_creds", image, volatility, python
         )
 
-        # linux-sample-1.bin has no processes sharing credentials.
-        # This validates that plugin requirements are met and exceptions are not raised.
         assert rc == 0
         assert out.count(b"\n") >= 4
 
@@ -240,8 +236,6 @@ class TestLinuxKthreads:
         )
 
         if rc != 0 and err.count(b"Unsupported kthread implementation") > 0:
-            # The linux-sample-1.bin kernel implementation isn't supported.
-            # However, we can still check that the plugin requirements are met.
             return None
 
         assert rc == 0
@@ -254,8 +248,6 @@ class TestLinuxMalfind:
             "linux.malware.malfind.Malfind", image, volatility, python
         )
 
-        # linux-sample-1.bin has no process memory ranges with potential injected code.
-        # This validates that plugin requirements are met and exceptions are not raised.
         assert rc == 0
         assert out.count(b"\n") >= 4
 
@@ -286,8 +278,6 @@ class TestLinuxPtrace:
             "linux.ptrace.Ptrace", image, volatility, python
         )
 
-        # linux-sample-1.bin has no processes being ptraced.
-        # This validates that plugin requirements are met and exceptions are not raised.
         assert rc == 0
         assert out.count(b"\n") >= 4
 
@@ -321,8 +311,6 @@ class TestLinuxVmayarascanYaraRule:
             }
         """
 
-        # FIXME: When the minimum Python version includes 3.12, replace the following with:
-        # with tempfile.NamedTemporaryFile(delete_on_close=False) as fd: ...
         fd, filename = tempfile.mkstemp(suffix=".yar")
         try:
             with os.fdopen(fd, "w") as f:
@@ -371,7 +359,6 @@ class TestLinuxPageCacheFiles:
         assert rc == 0
         assert out.count(b"\n") > 4
 
-        # inode_num inode_addr ... file_path
         assert re.search(
             rb"146829\s0x88001ab5c270.*?/etc/passwd",
             out,
@@ -395,7 +382,6 @@ class TestLinuxPageCacheInodepages:
         assert rc == 0
         assert out.count(b"\n") > 4
 
-        # PageVAddr PagePAddr MappingAddr .. DumpSafe
         assert re.search(
             rb"0xea000054c5f8\s0x18389000\s0x88001ab5c3b0.*?True",
             out,
@@ -429,8 +415,6 @@ class TestLinuxCheckAfinfo:
             "linux.malware.check_afinfo.Check_afinfo", image, volatility, python
         )
 
-        # linux-sample-1.bin has no suspicious results.
-        # This validates that plugin requirements are met and exceptions are not raised.
         assert rc == 0
         assert out.count(b"\n") >= 4
 
@@ -441,8 +425,6 @@ class TestLinuxCheckModules:
             "linux.malware.check_modules.Check_modules", image, volatility, python
         )
 
-        # linux-sample-1.bin has no suspicious results.
-        # This validates that plugin requirements are met and exceptions are not raised.
         assert rc == 0
         assert out.count(b"\n") >= 4
 
@@ -458,8 +440,6 @@ class TestLinuxEbpf:
         )
 
         if rc != 0 and err.count(b"Unsupported kernel") > 0:
-            # The linux-sample-1.bin kernel implementation isn't supported.
-            # However, we can still check that the plugin requirements are met.
             return None
 
         assert rc == 0
@@ -485,8 +465,6 @@ class TestLinuxKeyboardNotifiers:
             python,
         )
 
-        # linux-sample-1.bin has no suspicious results for this plugin.
-        # This validates that plugin requirements are met and exceptions are not raised.
         assert rc == 0
         assert out.count(b"\n") >= 4
 
@@ -507,8 +485,6 @@ class TestLinuxNetfilter:
             "linux.malware.netfilter.Netfilter", image, volatility, python
         )
 
-        # linux-sample-1.bin has no suspicious results for this plugin.
-        # This validates that plugin requirements are met and exceptions are not raised.
         assert rc == 0
         assert out.count(b"\n") >= 4
 
@@ -525,14 +501,11 @@ class TestLinuxPsscan:
 
 class TestLinuxHiddenModules:
     def test_linux_specific_hidden_modules(self, volatility, python):
-        # TODO: this check should be specific, against a distinct infected sample
         image = LinuxSamples.LINUX_GENERIC.value.path
         rc, out, _err = test_volatility.runvol_plugin(
             "linux.malware.hidden_modules.Hidden_modules", image, volatility, python
         )
 
-        # linux-sample-1.bin has no hidden modules.
-        # This validates that plugin requirements are met and exceptions are not raised.
         assert rc == 0
         assert out.count(b"\n") >= 4
 
@@ -585,13 +558,9 @@ class TestLinuxKallsyms:
             python,
             pluginargs=("--modules",),
         )
-        # linux-sample-1.bin has no hidden modules.
-        # This validates that plugin requirements are met and exceptions are not raised.
         assert rc == 0
         assert out.count(b"\n") > 1000
 
-        # Addr	Type	Size	Exported	SubSystem	ModuleName	SymbolName	Description
-        # 0xffffa009eba9	t	28	False	module	usbcore	usb_mon_register	Symbol is in the text (code) section
         assert re.search(
             rb"0xffffa009eba9\s+t\s+28\s+False\s+module\s+usbcore\s+usb_mon_register\s+Symbol is in the text \(code\) section",
             out,
@@ -612,8 +581,6 @@ class TestLinuxPscallstack:
         assert rc == 0
         assert out.count(b"\n") > 30
 
-        # TID     Comm    Position        Address Value   Name    Type    Module
-        # 1       init    39      0x88001f999a40  0xffff81109039  do_select       T       kernel
         assert re.search(
             rb"1\s+init\s+39\s+0x88001f999a40.*?0xffff81109039\s+do_select\s+T\s+kernel",
             out,
@@ -622,13 +589,11 @@ class TestLinuxPscallstack:
 
 class TestLinuxSockscan:
     def test_linux_sockscan(self, volatility, python):
-        # designed for linux-sample-1.dmp SHA1:1C3A4627EDCA94A7ADE3414592BEF0E62D7D3BB6
         image = LinuxSamples.LINUX_GENERIC.value.path
         rc, out, err = test_volatility.runvol_plugin(
             "linux.sockscan.Sockscan", image, volatility, python
         )
 
-        # ensure that multiple unix paths for sockets have been found
         assert (
             len(
                 re.findall(
@@ -639,7 +604,6 @@ class TestLinuxSockscan:
             >= 10
         )
 
-        # ensure that multiple IPv4 addresses have been found
         assert (
             len(
                 re.findall(

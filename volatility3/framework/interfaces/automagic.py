@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 """Defines the automagic interfaces for populating the context before a plugin
 runs.
 
@@ -78,8 +75,6 @@ class AutomagicInterface(
         """Runs the automagic over the configurable."""
         return []
 
-    # TODO: requirement_type can be made UnionType[Type[T], Tuple[Type[T], ...]]
-    #       once mypy properly supports Tuples in instance
 
     def find_requirements(
         self,

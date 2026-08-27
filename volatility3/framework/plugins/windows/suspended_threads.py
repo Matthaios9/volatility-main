@@ -58,7 +58,6 @@ class SuspendedThreads(interfaces.plugins.PluginInterface):
 
         proc_modules = None
 
-        # walk the threads of each process checking for suspended threads
         for proc in pslist.PsList.list_processes(
             context=self.context, kernel_module_name=self.config["kernel"]
         ):
@@ -66,11 +65,9 @@ class SuspendedThreads(interfaces.plugins.PluginInterface):
                 self.context, self.config["kernel"], proc
             ):
                 try:
-                    # we only care if the thread is suspended
                     if thread.Tcb.SuspendCount == 0:
                         continue
 
-                    # 4 == terminated
                     if thread.Tcb.State == 4:
                         continue
 
@@ -83,15 +80,12 @@ class SuspendedThreads(interfaces.plugins.PluginInterface):
                 except exceptions.InvalidAddressException:
                     continue
 
-                # Nothing useful to report if a process doesn't have VADs.. Also a sign of smear/terminated
                 vads = pe_symbols.PESymbols.get_vads_for_process_cache(
                     vads_cache, owner_proc
                 )
                 if not vads:
                     continue
 
-                # Only compute this if needed as its expensive and 99.9% of samples
-                # will not have suspended threads
                 if not proc_modules:
                     proc_modules = pe_symbols.PESymbols.get_process_modules(
                         context=self.context,
@@ -109,7 +103,6 @@ class SuspendedThreads(interfaces.plugins.PluginInterface):
                 start_file, start_sym = path_and_symbol(vads, thread_start_addr)
                 win32_file, win32_sym = path_and_symbol(vads, thread_win32_addr)
 
-                # the only false positive found in mass scanning of samples
                 if start_file and start_file.endswith("\\WorkFoldersShell.dll"):
                     continue
 

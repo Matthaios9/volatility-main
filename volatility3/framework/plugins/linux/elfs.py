@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 """A module containing a plugin for enumerating memory-mapped
 ELF files across all processes."""
 
@@ -88,7 +85,6 @@ class Elfs(plugins.PluginInterface):
             return None
 
         sections = {}
-        # TODO: Apply more effort to reconstruct ELF, e.g.: https://github.com/enbarberis/core2ELF64 ?
         for phdr in elf_object.get_program_headers():
             try:
                 if phdr.p_type.description != "PT_LOAD":
@@ -104,9 +100,6 @@ class Elfs(plugins.PluginInterface):
             size = phdr.p_memsz
             end = start + size
 
-            # Use complete memory pages for dumping
-            # If start isn't a multiple of a page, stick to the highest multiple < start
-            # If end isn't a multiple of a page, stick to the lowest multiple > end
             if start % proc_layer.page_size:
                 start = start & proc_layer.page_mask
 
@@ -115,7 +108,6 @@ class Elfs(plugins.PluginInterface):
 
             real_size = end - start
 
-            # Check if ELF has a legitimate size
             if real_size < 0 or real_size > linux_constants.ELF_MAX_EXTRACTION_SIZE:
                 raise ValueError(f"The claimed size of the ELF is invalid: {real_size}")
 

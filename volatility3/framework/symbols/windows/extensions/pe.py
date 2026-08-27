@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 from typing import Generator, Tuple
@@ -39,7 +36,6 @@ class IMAGE_DOS_HEADER(objects.StructType):
                 f"NT header signature {nt_header.Signature:04X} is not a valid"
             )
 
-        # this checks if we need a PE32+ header
         if nt_header.FileHeader.Machine == 34404:
             nt_header = nt_header.cast("_IMAGE_NT_HEADERS64")
 
@@ -131,7 +127,6 @@ class IMAGE_DOS_HEADER(objects.StructType):
 
         size_of_image = nt_header.OptionalHeader.SizeOfImage
 
-        # no legitimate PE is going to be larger than this
         if size_of_image > constants.windows.PE_MAX_EXTRACTION_SIZE:
             raise ValueError(f"The claimed SizeOfImage is too large: {size_of_image}")
 
@@ -141,7 +136,6 @@ class IMAGE_DOS_HEADER(objects.StructType):
             self.vol.offset, nt_header.OptionalHeader.SizeOfImage, pad=True
         )
 
-        # fix the PE image base before yielding the initial view of the data
         fixed_data = self.fix_image_base(raw_data, nt_header)
         yield 0, fixed_data
 
@@ -167,7 +161,6 @@ class IMAGE_DOS_HEADER(objects.StructType):
                 )
 
             if sect is not None:
-                # It doesn't matter if this is too big, because it'll get overwritten by the later layers
                 sect_size = conversion.round(
                     sect.Misc.VirtualSize, section_alignment, up=True
                 )
@@ -215,7 +208,6 @@ class IMAGE_NT_HEADERS(objects.StructType):
 
 class_types = {
     "_IMAGE_DOS_HEADER": IMAGE_DOS_HEADER,
-    # the 32- and 64-bit extensions behave the same way, but the underlying structure is different
     "_IMAGE_NT_HEADERS": IMAGE_NT_HEADERS,
     "_IMAGE_NT_HEADERS64": IMAGE_NT_HEADERS,
 }

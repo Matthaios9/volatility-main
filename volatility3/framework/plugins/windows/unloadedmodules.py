@@ -1,6 +1,3 @@
-# This file is Copyright 2024 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 import datetime
@@ -120,7 +117,6 @@ class UnloadedModules(interfaces.plugins.PluginInterface, timeliner.TimeLinerInt
             object_type=unloaded_count_type, offset=last_unloadedmodule_offset
         )
 
-        # Bring down to default when smear present. Some samples had this completely broken
         if unloaded_count > 1024:
             vollog.warning(
                 f"Smeared array count found {unloaded_count}. Defaulting to 1024 elements."
@@ -143,10 +139,6 @@ class UnloadedModules(interfaces.plugins.PluginInterface, timeliner.TimeLinerInt
         address_mask = context.layers[ntkrnlmp.layer_name].address_mask
 
         for driver in unloadedmodules_array.UnloadedDrivers:
-            # Mass testing led to dozens of samples backtracing on this plugin when
-            # accessing members of modules coming out this list
-            # Given how often temporary drivers load and unload on Win10+, I
-            # assume the chance for smear is very high
             try:
                 start_address = driver.StartAddress & address_mask
                 end_address = driver.EndAddress & address_mask

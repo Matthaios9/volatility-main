@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import logging
 from typing import Iterator, List, Optional, Tuple
 
@@ -43,7 +40,6 @@ class HiveList(interfaces.plugins.PluginInterface):
 
     _required_framework_version = (2, 0, 0)
 
-    # 2.0.0 - changed the signature of list_hives
     _version = (2, 0, 0)
 
     @classmethod
@@ -92,7 +88,6 @@ class HiveList(interfaces.plugins.PluginInterface):
         ):
             file_output = "Disabled"
             if self.config["dump"]:
-                # Construct the hive
                 hive = next(
                     self.list_hives(
                         context=self.context,
@@ -120,8 +115,6 @@ class HiveList(interfaces.plugins.PluginInterface):
                         current_chunk_size = min(chunk_size, maxaddr - i)
                         data = hive.read(i, current_chunk_size, pad=True)
                         file_data.write(data)
-                        # if self._progress_callback:
-                        #     self._progress_callback((i / maxaddr) * 100, 'Writing layer {}'.format(hive_name))
                 file_output = file_handle.preferred_filename
 
             yield (
@@ -177,7 +170,6 @@ class HiveList(interfaces.plugins.PluginInterface):
                 )
 
         for hive_offset in hive_offsets:
-            # Construct the hive
             reg_config_path = cls.make_subconfig(
                 context=context,
                 base_config_path=base_config_path,
@@ -219,7 +211,6 @@ class HiveList(interfaces.plugins.PluginInterface):
             The list of registry hives from the `layer_name` layer as filtered against using the `filter_string`
         """
 
-        # We only use the object factory to demonstrate how to use one
         kvo = context.layers[layer_name].config.get("kernel_virtual_offset", None)
         if not kvo:
             raise ValueError(
@@ -234,7 +225,6 @@ class HiveList(interfaces.plugins.PluginInterface):
             object_type="_CMHIVE", offset=list_entry.vol.offset - reloff, absolute=True
         )
 
-        # Run through the list forwards
         seen = set()
 
         hg = HiveGenerator(cmhive, forward=True)
@@ -277,12 +267,6 @@ class HiveList(interfaces.plugins.PluginInterface):
             backward_invalid = hg.invalid
 
             if backward_invalid and forward_invalid != backward_invalid:
-                # walking forward and backward did not stop at the same offset. they should if:
-                #  1) there are no invalid hives, walking forwards would reach the end and backwards is not necessary
-                #  2) there is one invalid hive, walking backwards would stop at the same place as forwards
-                # therefore, there must be more 2 or more invalid hives, so the middle of the list is not reachable
-                # by walking the list, so revert to scanning, and walk the list forwards and backwards from each
-                # found hive
                 vollog.debug(
                     f"Hivelist failed traversing backwards at {hex(backward_invalid)}, a different "
                     "location from forwards, revert to scanning"
@@ -292,7 +276,6 @@ class HiveList(interfaces.plugins.PluginInterface):
                         if hive.HiveList.Flink:
                             start_hive_offset = hive.HiveList.Flink - reloff
 
-                            ## Now instantiate the first hive in virtual address space as normal
                             start_hive = ntkrnlmp.object(
                                 object_type="_CMHIVE",
                                 offset=start_hive_offset,

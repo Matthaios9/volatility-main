@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 import re
@@ -20,7 +17,6 @@ class Strings(interfaces.plugins.PluginInterface):
 
     _required_framework_version = (2, 0, 0)
 
-    # 2.0.0 - change signature of `generate_mapping`
     _version = (2, 0, 0)
 
     strings_pattern = re.compile(rb"^(?:\W*)([0-9]+)(?:\W*)(\w[\w\W]+)\n?")
@@ -46,7 +42,6 @@ class Strings(interfaces.plugins.PluginInterface):
                 name="strings_file", description="Strings file"
             ),
         ]
-        # TODO: Make URLRequirement that can accept a file address which the framework can open
 
     def run(self):
         return renderers.TreeGrid(
@@ -58,7 +53,6 @@ class Strings(interfaces.plugins.PluginInterface):
         """Generates results from a strings file."""
         string_list: List[Tuple[int, bytes]] = []
 
-        # Test strings file format is accurate
         accessor = resources.ResourceAccessor()
         strings_fp = accessor.open(self.config["strings_file"], "rb")
         line = strings_fp.readline()
@@ -146,7 +140,6 @@ class Strings(interfaces.plugins.PluginInterface):
         layer = context.layers[kernel.layer_name]
         reverse_map: Dict[int, Set[Tuple[str, int]]] = dict()
         if isinstance(layer, intel.Intel):
-            # We don't care about errors, we just wanted chunks that map correctly
             for mapval in layer.mapping(0x0, layer.maximum_address, ignore_errors=True):
                 offset, _, mapped_offset, mapped_size, maplayer = mapval
                 for val in range(mapped_offset, mapped_offset + mapped_size, 0x1000):
@@ -159,7 +152,6 @@ class Strings(interfaces.plugins.PluginInterface):
                         "Creating reverse kernel map",
                     )
 
-            # TODO: Include kernel modules
 
             for process in pslist.PsList.list_processes(
                 context=context, kernel_module_name=kernel_module_name
@@ -189,7 +181,6 @@ class Strings(interfaces.plugins.PluginInterface):
                                     (f"Process {process.UniqueProcessId}", offset)
                                 )
                                 reverse_map[mapped_offset >> 12] = cur_set
-                            # FIXME: make the progress for all processes, rather than per-process
                             if progress_callback:
                                 progress_callback(
                                     (offset * 100) / layer.maximum_address,

@@ -1,5 +1,3 @@
-# This file is Copyright 2024 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
 
 import logging
 import io
@@ -98,12 +96,10 @@ class IAT(interfaces.plugins.PluginInterface):
                             dll_entry = renderers.NotAvailableValue
 
                         bound = True
-                        # Initially set to 0 if not bound
                         time_date_stamp = entry.struct.TimeDateStamp
                         if not time_date_stamp:
                             bound = False
 
-                        # Iterate over imported functions
                         for imp in entry.imports:
                             import_name = imp.name
                             if import_name:

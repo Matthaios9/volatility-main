@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 """Contains standard Requirement types that all adhere to the :class:`~volatili
 ty.framework.interfaces.configuration.RequirementInterface`.
 
@@ -36,7 +33,6 @@ class MultiRequirement(interfaces.configuration.RequirementInterface):
 class BooleanRequirement(interfaces.configuration.SimpleTypeRequirement):
     """A requirement type that contains a boolean value."""
 
-    # Note, this must be a separate class in order to differentiate between Booleans and other instance requirements
 
 
 class IntRequirement(interfaces.configuration.SimpleTypeRequirement):
@@ -48,7 +44,6 @@ class IntRequirement(interfaces.configuration.SimpleTypeRequirement):
 class StringRequirement(interfaces.configuration.SimpleTypeRequirement):
     """A requirement type that contains a single unicode string."""
 
-    # TODO: Maybe add string length limits?
     instance_type: ClassVar[Type] = str
 
 
@@ -56,7 +51,6 @@ class URIRequirement(StringRequirement):
     """A requirement type that contains a single unicode string that is a valid
     URI."""
 
-    # TODO: Maybe a a check that to unsatisfied that the path really is a URL?
 
     @classmethod
     def location_from_file(cls, filename: str) -> str:
@@ -68,7 +62,6 @@ class URIRequirement(StringRequirement):
         Returns:
             The URL for the location of the file
         """
-        # We want to work in URLs, but we need to accept absolute and relative files (including on windows)
         single_location = parse.urlparse(filename, "")
         if single_location.scheme == "" or len(single_location.scheme) == 1:
             single_location = parse.urlparse(
@@ -139,7 +132,6 @@ class ListRequirement(interfaces.configuration.RequirementInterface):
             )
             return {config_path: self}
         if value is None and not self.optional:
-            # We need to differentiate between no value and an empty list
             vollog.log(
                 constants.LOGLEVEL_V,
                 "ListRequirement Unsatisfied - Value was not specified",
@@ -148,7 +140,6 @@ class ListRequirement(interfaces.configuration.RequirementInterface):
         elif value is None:
             context.config[config_path] = []
         if not isinstance(value, list):
-            # TODO: Check this is the correct response for an error
             raise TypeError(f"Unexpected config value found: {repr(value)}")
         if not (self.min_elements <= len(value)):
             vollog.log(
@@ -228,7 +219,6 @@ class ComplexListRequirement(
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
-        # This is not optional for the stacker to run, so optional must be marked as False
         return [
             IntRequirement(
                 "number_of_elements",
@@ -288,7 +278,6 @@ class LayerListRequirement(ComplexListRequirement):
         if not isinstance(number_of_layers, int):
             raise TypeError("Number of layers must be an integer")
 
-        # Build all the layers that can be built
         for i in range(number_of_layers):
             layer_req = self.requirements.get(self.name + str(i), None)
             if layer_req is not None and isinstance(
@@ -383,9 +372,7 @@ class TranslationLayerRequirement(
             )
             return {config_path: self}
 
-        # TODO: check that the space in the context lives up to the requirements for arch/os etc
 
-        ### NOTE: This validate method has side effects (the dependencies can change)!!!
 
         self._validate_class(context, interfaces.configuration.parent_path(config_path))
         vollog.log(
@@ -401,7 +388,6 @@ class TranslationLayerRequirement(
         parameter."""
         config_path = interfaces.configuration.path_join(config_path, self.name)
 
-        # Determine the layer name
         name = self.name
         counter = 2
         while name in context.layers:
@@ -420,8 +406,6 @@ class TranslationLayerRequirement(
         obj = self._construct_class(context, config_path, args)
         if obj is not None and isinstance(obj, interfaces.layers.DataLayerInterface):
             context.add_layer(obj)
-            # This should already be done by the _construct_class method
-            # context.config[config_path] = obj.name
         return None
 
     def build_configuration(
@@ -453,7 +437,6 @@ class SymbolTableRequirement(
             )
             return {config_path: self}
         if value and value in context.symbol_space:
-            # This is an expected situation, so return rather than raise
             return {}
         elif value:
             vollog.log(
@@ -463,7 +446,6 @@ class SymbolTableRequirement(
                 ),
             )
 
-        ### NOTE: This validate method has side effects (the dependencies can change)!!!
 
         self._validate_class(context, interfaces.configuration.parent_path(config_path))
         vollog.log(
@@ -478,7 +460,6 @@ class SymbolTableRequirement(
         """Constructs the symbol space within the context based on the
         subrequirements."""
         config_path = interfaces.configuration.path_join(config_path, self.name)
-        # Determine the space name
         name = context.symbol_space.free_table_name(self.name)
 
         args = {"context": context, "config_path": config_path, "name": name}
@@ -490,7 +471,6 @@ class SymbolTableRequirement(
         ):
             return None
 
-        # Fill out the parameter for class creation
         if not isinstance(
             self.requirements["class"], interfaces.configuration.ClassRequirement
         ):
@@ -550,7 +530,6 @@ class VersionRequirement(interfaces.configuration.RequirementInterface):
             Set[interfaces.configuration.VersionableInterface]
         ] = None,
     ) -> Dict[str, interfaces.configuration.RequirementInterface]:
-        # Mypy doesn't appreciate our classproperty implementation, self._plugin.version has no type
         config_path = interfaces.configuration.path_join(config_path, self.name)
         if not versionutils.matches_required(self._version, self._component.version):
             return {config_path: self}
@@ -564,7 +543,6 @@ class VersionRequirement(interfaces.configuration.RequirementInterface):
             else:
                 accumulator.add(self._component)
 
-        # Check for child requirements
         if (
             issubclass(self._component, interfaces.configuration.ConfigurableInterface)
             and recurse
@@ -684,7 +662,6 @@ class ModuleRequirement(
             )
             result = {config_path: self}
 
-        ### NOTE: This validate method has side effects (the dependencies can change)!!!
 
         self._validate_class(context, interfaces.configuration.parent_path(config_path))
 
@@ -696,7 +673,6 @@ class ModuleRequirement(
         """Constructs the appropriate layer and adds it based on the class parameter."""
         config_path = interfaces.configuration.path_join(config_path, self.name)
 
-        # Determine the layer name
         name = self.name
         counter = 2
         while name in context.modules:
@@ -715,8 +691,6 @@ class ModuleRequirement(
         obj = self._construct_class(context, config_path, args)
         if obj is not None and isinstance(obj, interfaces.context.ModuleInterface):
             context.add_module(obj)
-            # This should already be done by the _construct_class method
-            # context.config[config_path] = obj.name
         return None
 
     def build_configuration(

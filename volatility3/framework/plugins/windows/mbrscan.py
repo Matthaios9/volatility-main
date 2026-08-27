@@ -1,6 +1,3 @@
-# This file is Copyright 2022 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 import hashlib
@@ -54,7 +51,6 @@ class MBRScan(interfaces.plugins.PluginInterface):
             "memory_layer", None
         )
 
-        # Decide of Memory Dump Architecture
         layer = self.context.layers[physical_layer_name]
         architecture = (
             "intel"
@@ -64,7 +60,6 @@ class MBRScan(interfaces.plugins.PluginInterface):
             else "intel64"
         )
 
-        # Read in the Symbol File
         symbol_table = intermed.IntermediateSymbolTable.create(
             context=self.context,
             config_path=self.config_path,
@@ -78,12 +73,10 @@ class MBRScan(interfaces.plugins.PluginInterface):
 
         partition_table_object = symbol_table + constants.BANG + "PARTITION_TABLE"
 
-        # Define Signature and Data Length
         mbr_signature = b"\x55\xaa"
         mbr_length = 0x200
         bootcode_length = 0x1B8
 
-        # Scan the Layer for Raw Master Boot Record (MBR) and parse the fields
         for offset, _value in layer.scan(
             context=self.context,
             scanner=scanners.MultiStringScanner(patterns=[mbr_signature]),
@@ -96,7 +89,6 @@ class MBRScan(interfaces.plugins.PluginInterface):
                     layer_name=layer.name,
                 )
 
-                # Extract only BootCode
                 full_mbr = layer.read(mbr_start_offset, mbr_length, pad=True)
                 bootcode = full_mbr[:bootcode_length]
 

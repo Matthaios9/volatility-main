@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 from typing import Iterable, List, Tuple
@@ -23,7 +20,6 @@ class VadYaraScan(interfaces.plugins.PluginInterface):
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
-        # create a list of requirements for vadyarascan
         vadyarascan_requirements = [
             requirements.ModuleRequirement(
                 name="kernel",
@@ -47,10 +43,8 @@ class VadYaraScan(interfaces.plugins.PluginInterface):
             ),
         ]
 
-        # get base yarascan requirements for command line options
         yarascan_requirements = yarascan.YaraScan.get_yarascan_option_requirements()
 
-        # return the combined requirements
         return yarascan_requirements + vadyarascan_requirements
 
     def _generator(self):
@@ -58,7 +52,7 @@ class VadYaraScan(interfaces.plugins.PluginInterface):
 
         filter_func = pslist.PsList.create_pid_filter(self.config.get("pid", None))
 
-        sanity_check = 1024 * 1024 * 1024  # 1 GB
+        sanity_check = 1024 * 1024 * 1024
 
         for task in pslist.PsList.list_processes(
             context=self.context,
@@ -89,7 +83,6 @@ class VadYaraScan(interfaces.plugins.PluginInterface):
             scanner = yarascan.YaraScanner(rules=rules)
             scanner.chunk_size = max_vad_size
 
-            # scan the VAD data (in one contiguous block) with the yarascanner
             for start, size in vad_maps_to_scan:
                 for offset, rule_name, name, value in scanner(
                     layer.read(start, size, pad=True), start

@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import datetime
 import logging
@@ -63,7 +60,6 @@ class PsList(interfaces.plugins.PluginInterface):
         Returns:
             list_tasks method for listing tasks
         """
-        # Ensure method is one of the suitable choices
         if method not in cls.pslist_methods:
             method = cls.pslist_methods[0]
 
@@ -90,7 +86,6 @@ class PsList(interfaces.plugins.PluginInterface):
         def filter_func(_):
             return False
 
-        # FIXME: mypy #4973 or #2608
         pid_list = pid_list or []
         filter_list = [x for x in pid_list if x is not None]
         if filter_list:

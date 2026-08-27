@@ -1,6 +1,3 @@
-# This file is Copyright 2025 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 from typing import Optional, Tuple, Iterator, Generator
@@ -38,7 +35,6 @@ class GUIExtensions(interfaces.configuration.VersionableInterface):
             """
             seen = set()
 
-            # include the first window station
             yield self
 
             while len(seen) < max_stations:
@@ -61,7 +57,6 @@ class GUIExtensions(interfaces.configuration.VersionableInterface):
             except exceptions.InvalidAddressException:
                 return None, None
 
-            # attempt to avoid smear
             if session_id is not None and session_id < 256 and name and len(name) > 1:
                 return name, session_id
 
@@ -158,7 +153,6 @@ class GUIExtensions(interfaces.configuration.VersionableInterface):
 
             seen_windows.add(window)
 
-            # Walk adjacent windows
             while len(seen_windows) < max_windows:
                 try:
                     window = window.spwndNext.dereference()
@@ -175,7 +169,6 @@ class GUIExtensions(interfaces.configuration.VersionableInterface):
 
                 seen_windows.add(window)
 
-            # Walk children windows and recursively yield them
             for window in seen_windows:
                 child = window
 
@@ -291,7 +284,6 @@ class GUIExtensions(interfaces.configuration.VersionableInterface):
             Attempts to return the window procedure for this windows
             """
             try:
-                # >= 17134
                 if hasattr(self, "subPointer"):
                     return self.subPointer.lpfnWndProc
                 else:
@@ -302,19 +294,11 @@ class GUIExtensions(interfaces.configuration.VersionableInterface):
                 )
                 return None
 
-    # This is copy/paste from UNICODE_STRING in `symbols/windows/extensions/__init__.py`
-    # The versioning of modules would get very ugly if we let different modules share implementations
-    # across different data structures
     class LARGE_UNICODE_STRING(objects.StructType):
         """A class for Windows unicode string structures."""
 
         def get_string(self) -> interfaces.objects.ObjectInterface:
-            # We explicitly do *not* catch errors here, we allow an exception to be thrown
-            # (otherwise there's no way to determine anything went wrong)
-            # It's up to the user of this method to catch exceptions
 
-            # We manually construct an object rather than casting a dereferenced pointer in case
-            # the buffer length is 0 and the pointer is a NULL pointer
             return self._context.object(
                 self.vol.type_name.split(constants.BANG)[0] + constants.BANG + "string",
                 layer_name=self.Buffer.vol.native_layer_name,

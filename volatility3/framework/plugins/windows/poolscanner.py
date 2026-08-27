@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import enum
 import logging
@@ -84,7 +81,6 @@ class PoolHeaderScanner(interfaces.layers.ScannerInterface):
 
             constraint = self._constraint_lookup[pattern]
             try:
-                # Size check
                 if constraint.size is not None:
                     if constraint.size[0]:
                         if (self._alignment * header.BlockSize) < constraint.size[0]:
@@ -93,7 +89,6 @@ class PoolHeaderScanner(interfaces.layers.ScannerInterface):
                         if (self._alignment * header.BlockSize) > constraint.size[1]:
                             continue
 
-                # Type check
                 if constraint.page_type is not None:
                     checks_pass = False
 
@@ -120,10 +115,8 @@ class PoolHeaderScanner(interfaces.layers.ScannerInterface):
                             continue
 
             except exceptions.InvalidAddressException:
-                # The tested object's header doesn't point to valid addresses, ignore it
                 continue
 
-            # We found one that passed!
             yield (constraint, header)
 
 
@@ -160,7 +153,6 @@ class PoolScanner(plugins.PluginInterface):
         for constraint, mem_object, header in self.generate_pool_scan(
             self.context, self.config["kernel"], constraints
         ):
-            # generate some type-specific info for sanity checking
             if constraint.object_type == "Process":
                 name = mem_object.ImageFileName.cast(
                     "string",
@@ -238,15 +230,12 @@ class PoolScanner(plugins.PluginInterface):
         """
 
         builtins = [
-            # atom tables
             PoolConstraint(
                 b"AtmT",
                 type_name=symbol_table + constants.BANG + "_RTL_ATOM_TABLE",
                 size=(200, None),
-                # TODO - update this after the GUI code goes on
                 page_type=PoolType.PAGED | PoolType.NONPAGED | PoolType.FREE,
             ),
-            # processes on windows before windows 8
             PoolConstraint(
                 b"Pro\xe3",
                 type_name=symbol_table + constants.BANG + "_EPROCESS",
@@ -255,7 +244,6 @@ class PoolScanner(plugins.PluginInterface):
                 skip_type_test=True,
                 page_type=PoolType.NONPAGED | PoolType.FREE,
             ),
-            # processes on windows starting with windows 8
             PoolConstraint(
                 b"Proc",
                 type_name=symbol_table + constants.BANG + "_EPROCESS",
@@ -264,24 +252,21 @@ class PoolScanner(plugins.PluginInterface):
                 skip_type_test=True,
                 page_type=PoolType.NONPAGED | PoolType.FREE,
             ),
-            # threads on windows before windows8
             PoolConstraint(
-                b"Thr\xe5",  # -> “protected” allocation, MSB is set.
+                b"Thr\xe5",
                 type_name=symbol_table + constants.BANG + "_ETHREAD",
                 object_type="Thread",
-                size=(600, None),  # -> 0x0258 - size of struct in win5.1
+                size=(600, None),
                 skip_type_test=True,
                 page_type=PoolType.NONPAGED | PoolType.FREE,
             ),
-            # threads on windows starting with windows8
             PoolConstraint(
                 b"Thre",
                 type_name=symbol_table + constants.BANG + "_ETHREAD",
                 object_type="Thread",
-                size=(600, None),  # -> 0x0258 - size of struct in win5.1
+                size=(600, None),
                 page_type=PoolType.NONPAGED | PoolType.FREE,
             ),
-            # files on windows before windows 8
             PoolConstraint(
                 b"Fil\xe5",
                 type_name=symbol_table + constants.BANG + "_FILE_OBJECT",
@@ -289,7 +274,6 @@ class PoolScanner(plugins.PluginInterface):
                 size=(150, None),
                 page_type=PoolType.NONPAGED | PoolType.FREE,
             ),
-            # files on windows starting with windows 8
             PoolConstraint(
                 b"File",
                 type_name=symbol_table + constants.BANG + "_FILE_OBJECT",
@@ -297,7 +281,6 @@ class PoolScanner(plugins.PluginInterface):
                 size=(150, None),
                 page_type=PoolType.NONPAGED | PoolType.FREE,
             ),
-            # mutants on windows before windows 8
             PoolConstraint(
                 b"Mut\xe1",
                 type_name=symbol_table + constants.BANG + "_KMUTANT",
@@ -305,7 +288,6 @@ class PoolScanner(plugins.PluginInterface):
                 size=(64, None),
                 page_type=PoolType.NONPAGED | PoolType.FREE,
             ),
-            # mutants on windows starting with windows 8
             PoolConstraint(
                 b"Muta",
                 type_name=symbol_table + constants.BANG + "_KMUTANT",
@@ -313,7 +295,6 @@ class PoolScanner(plugins.PluginInterface):
                 size=(64, None),
                 page_type=PoolType.NONPAGED | PoolType.FREE,
             ),
-            # drivers on windows before windows 8
             PoolConstraint(
                 b"Dri\xf6",
                 type_name=symbol_table + constants.BANG + "_DRIVER_OBJECT",
@@ -322,7 +303,6 @@ class PoolScanner(plugins.PluginInterface):
                 page_type=PoolType.NONPAGED | PoolType.FREE,
                 additional_structures=["_DRIVER_EXTENSION"],
             ),
-            # drivers on windows starting with windows 8
             PoolConstraint(
                 b"Driv",
                 type_name=symbol_table + constants.BANG + "_DRIVER_OBJECT",
@@ -330,14 +310,12 @@ class PoolScanner(plugins.PluginInterface):
                 size=(248, None),
                 page_type=PoolType.NONPAGED | PoolType.FREE,
             ),
-            # kernel modules
             PoolConstraint(
                 b"MmLd",
                 type_name=symbol_table + constants.BANG + "_LDR_DATA_TABLE_ENTRY",
                 size=(76, None),
                 page_type=PoolType.NONPAGED | PoolType.FREE,
             ),
-            # symlinks on windows before windows 8
             PoolConstraint(
                 b"Sym\xe2",
                 type_name=symbol_table + constants.BANG + "_OBJECT_SYMBOLIC_LINK",
@@ -345,7 +323,6 @@ class PoolScanner(plugins.PluginInterface):
                 size=(72, None),
                 page_type=PoolType.PAGED | PoolType.FREE,
             ),
-            # symlinks on windows starting with windows 8
             PoolConstraint(
                 b"Symb",
                 type_name=symbol_table + constants.BANG + "_OBJECT_SYMBOLIC_LINK",
@@ -353,7 +330,6 @@ class PoolScanner(plugins.PluginInterface):
                 size=(72, None),
                 page_type=PoolType.PAGED | PoolType.FREE,
             ),
-            # registry hives
             PoolConstraint(
                 b"CM10",
                 type_name=symbol_table + constants.BANG + "_CMHIVE",
@@ -399,7 +375,6 @@ class PoolScanner(plugins.PluginInterface):
 
         kernel = context.modules[kernel_module_name]
 
-        # get the object type map
         type_map = handles.Handles.get_type_map(
             context=context, kernel_module_name=kernel_module_name
         )
@@ -413,10 +388,8 @@ class PoolScanner(plugins.PluginInterface):
             context, kernel.symbol_table_name
         )
 
-        # start off with the primary virtual layer
         scan_layer = kernel.layer_name
 
-        # switch to a non-virtual layer if necessary
         if not is_windows_10:
             scan_layer = context.layers[scan_layer].config["memory_layer"]
 
@@ -427,7 +400,6 @@ class PoolScanner(plugins.PluginInterface):
         else:
             alignment = 8
 
-        # scan in the main kernel layer for the object(s)
         for constraint, header in cls.pool_scan(
             context,
             kernel_module_name,
@@ -499,7 +471,6 @@ class PoolScanner(plugins.PluginInterface):
 
         kernel = context.modules[kernel_module_name]
 
-        # repeat the symbol table to match the original `generate_pool_scan` behaviour
         yield from cls.generate_pool_scan_extended(
             context, kernel_module_name, kernel.symbol_table_name, constraints
         )
@@ -533,7 +504,6 @@ class PoolScanner(plugins.PluginInterface):
         Returns:
             An Iterable of pool constraints and the pool headers associated with them
         """
-        # Setup the pattern
         constraint_lookup: Dict[bytes, PoolConstraint] = {}
         for constraint in pool_constraints:
             if constraint.tag in constraint_lookup:
@@ -553,7 +523,6 @@ class PoolScanner(plugins.PluginInterface):
             pool_header_table_name, layer_name, offset=kernel.offset
         )
 
-        # Run the scan locating the offsets of a particular tag
         layer = context.layers[layer_name]
         scanner = PoolHeaderScanner(module, constraint_lookup, alignment)
         yield from layer.scan(context, scanner, progress_callback)
@@ -569,7 +538,6 @@ class PoolScanner(plugins.PluginInterface):
             context: The context that the symbol tables does (or will) reside in
             symbol_table: The expected symbol_table to contain the _POOL_HEADER type
         """
-        # We have to manually load a symbol table
 
         if symbols.symbol_table_is_64bit(
             context=context, symbol_table_name=symbol_table
@@ -582,7 +550,6 @@ class PoolScanner(plugins.PluginInterface):
         else:
             pool_header_json_filename = "poolheader-x86"
 
-        # set the class_type to match the normal WindowsKernelIntermedSymbols
         is_vista_or_later = versions.is_vista_or_later(context, symbol_table)
         if is_vista_or_later:
             class_type = extensions.pool.POOL_HEADER_VISTA

@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import logging
 import struct
 from typing import Optional
@@ -22,13 +19,12 @@ class Elf64Layer(segmented.SegmentedLayer):
     """A layer that supports the Elf64 format as documented at: http://ftp.openwatcom.org/devel/docs/elf-64-gen.pdf"""
 
     _header_struct = struct.Struct("<IBBB")
-    MAGIC = 0x464C457F  # "\x7fELF"
+    MAGIC = 0x464C457F
     ELF_CLASS = linux_constants.ELF_CLASS.ELFCLASS64
 
     def __init__(
         self, context: interfaces.context.ContextInterface, config_path: str, name: str
     ) -> None:
-        # Create a custom SymbolSpace
         self._elf_table_name = intermed.IntermediateSymbolTable.create(
             context, config_path, "linux", "elf"
         )
@@ -51,7 +47,6 @@ class Elf64Layer(segmented.SegmentedLayer):
                 layer_name=self._base_layer,
                 offset=ehdr.e_phoff + (pindex * ehdr.e_phentsize),
             )
-            # We only want PT_TYPES with valid sizes
             try:
                 ptype = phdr.p_type.description
             except ValueError:
@@ -66,7 +61,6 @@ class Elf64Layer(segmented.SegmentedLayer):
                 and phdr.p_filesz == phdr.p_memsz
                 and phdr.p_filesz > 0
             ):
-                # Cast these to ints to ensure the offsets don't need reconstructing
                 segments.append(
                     (
                         int(phdr.p_paddr),
@@ -105,7 +99,6 @@ class Elf64Layer(segmented.SegmentedLayer):
             raise ElfFormatException(
                 base_layer.name, f"ELF class is not 64-bit (2): {elf_class:d}"
             )
-        # Virtualbox uses an ELF version of 0, which isn't to specification, but is ok to deal with
         return True
 
 

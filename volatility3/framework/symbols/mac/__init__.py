@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 from typing import Iterator, Any, Iterable, List, Optional, Tuple, Set
 
 from volatility3.framework import interfaces, objects, exceptions, constants
@@ -26,7 +23,6 @@ class MacKernelIntermedSymbols(intermed.IntermediateSymbolTable):
         self.set_type_class("sockaddr", extensions.sockaddr)
         self.set_type_class("sysctl_oid", extensions.sysctl_oid)
         self.set_type_class("kauth_scope", extensions.kauth_scope)
-        # https://developer.apple.com/documentation/kernel/queue_head_t
         self.set_type_class("queue_entry", extensions.queue_entry)
         self.optional_set_type_class("queue_head_t", extensions.queue_entry)
 
@@ -69,7 +65,7 @@ class MacUtilities(interfaces.configuration.VersionableInterface):
         cls,
         context: interfaces.context.ContextInterface,
         layer_name: str,
-        kernel,  # ikelos - how to type this??
+        kernel,
         mods_list: Iterator[Any],
     ):
         try:

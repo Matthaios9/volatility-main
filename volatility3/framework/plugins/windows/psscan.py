@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import datetime
 import logging
@@ -203,16 +200,12 @@ class PsScan(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
         tleoffset = ntkrnlmp.get_type("_ETHREAD").relative_child_offset(
             "ThreadListEntry"
         )
-        # Start out with the member offset
         offsets = [tleoffset]
 
-        # If (and only if) we're dealing with 64-bit Windows 7 SP1
-        # then add the other commonly seen member offset to the list
         bits = context.layers[ntkrnlmp.layer_name].bits_per_register
         if version == (6, 1, 7601) and bits == 64:
             offsets.append(tleoffset + 8)
 
-        # Now we can try to bounce back
         for ofs in offsets:
             ethread = ntkrnlmp.object(
                 object_type="_ETHREAD",
@@ -220,10 +213,7 @@ class PsScan(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
                 absolute=True,
             )
 
-            # Ask for the thread's process to get an _EPROCESS with a virtual address layer
             virtual_process = ethread.owning_process()
-            # Sanity check the bounce.
-            # This compares the original offset with the new one (translated from virtual layer)
             (_, _, ph_offset, _, _) = list(
                 context.layers[ntkrnlmp.layer_name].mapping(
                     offset=virtual_process.vol.offset, length=0
@@ -270,7 +260,6 @@ class PsScan(interfaces.plugins.PluginInterface, timeliner.TimeLinerInterface):
         ):
             file_output = "Disabled"
             if self.config["dump"]:
-                # windows 10 objects (maybe others in the future) are already in virtual memory
                 if proc.vol.layer_name == kernel.layer_name:
                     vproc = proc
                 else:

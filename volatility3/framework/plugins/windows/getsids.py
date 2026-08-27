@@ -1,5 +1,3 @@
-# This file is Copyright 2020 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
 
 import json
 import logging
@@ -57,13 +55,11 @@ class GetSIDs(interfaces.plugins.PluginInterface):
                 "The sids_and_privileges.json file missed from you plugin directory"
             )
 
-        # Get all the sids from the json file.
         with open(sids_json_file_name) as file_handle:
             sids_json_data = json.load(file_handle)
             self.servicesids = sids_json_data["service sids"]
             self.well_known_sids = sids_json_data["well known"]
 
-            # Compile all the sids regex.
             self.well_known_sid_re = [
                 (re.compile(c_list[0]), c_list[1])
                 for c_list in sids_json_data["sids re"]
@@ -175,9 +171,7 @@ class GetSIDs(interfaces.plugins.PluginInterface):
     def _generator(self, procs):
         user_sids = self.lookup_user_sids()
 
-        # Go all over the process list, get the token
         for task in procs:
-            # Make sure we have a valid token
             try:
                 token = task.Token.dereference().cast("_TOKEN")
             except exceptions.InvalidAddressException:
@@ -197,7 +191,6 @@ class GetSIDs(interfaces.plugins.PluginInterface):
                 )
                 continue
 
-            # Go all over the sids and try to translate them with one of the tables we have
             for sid_string in token.get_sids():
                 if sid_string in self.well_known_sids:
                     sid_name = self.well_known_sids[sid_string]

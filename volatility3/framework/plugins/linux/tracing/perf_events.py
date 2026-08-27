@@ -1,6 +1,3 @@
-# This file is Copyright 2025 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import logging
 from typing import List, Tuple, Generator, Optional
 
@@ -72,11 +69,9 @@ class PerfEvents(plugins.PluginInterface):
         for task in pslist.PsList.list_tasks(
             context, vmlinux_module_name, include_threads=True
         ):
-            # walk the list of perf_event entries for this process
             for event in task.perf_event_list.to_list(
                 vmlinux.symbol_table_name + constants.BANG + "perf_event", "owner_entry"
             ):
-                # if the names are smeared then bail
                 try:
                     event_name = utility.pointer_to_string(event.pmu.name, count=64)
                     try:
@@ -90,7 +85,6 @@ class PerfEvents(plugins.PluginInterface):
                 except exceptions.InvalidAddressException:
                     continue
 
-                # if the kernel has the prog member then ensure it is not 0
                 if hasattr(event, "prog"):
                     program_address = event.prog
                     if program_address == 0:
@@ -111,7 +105,6 @@ class PerfEvents(plugins.PluginInterface):
         ) in self.list_perf_events(self.context, self.config["kernel"]):
             task_name = utility.array_to_string(task.comm)
 
-            # We at least need one useful string...
             if event_name is None and program_name is None and full_name is None:
                 continue
 

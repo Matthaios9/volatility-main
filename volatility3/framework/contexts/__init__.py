@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 """A `Context` maintains the accumulated state required for various plugins and
 framework functions.
 
@@ -42,7 +39,6 @@ class Context(interfaces.context.ContextInterface):
         self._memory = interfaces.layers.LayerContainer()
         self._config = interfaces.configuration.HierarchicalDict()
 
-    # ## Symbol Space Functions
 
     @property
     def config(self) -> interfaces.configuration.HierarchicalDict:
@@ -73,7 +69,6 @@ class Context(interfaces.context.ContextInterface):
         layers currently available within the context."""
         return self._memory
 
-    # ## Translation Layer Functions
 
     def add_layer(self, layer: interfaces.layers.DataLayerInterface) -> None:
         """Adds a named translation layer to the context.
@@ -87,7 +82,6 @@ class Context(interfaces.context.ContextInterface):
         """
         self._memory.add_layer(layer)
 
-    # ## Object Factory Functions
 
     def object(
         self,
@@ -121,7 +115,6 @@ class Context(interfaces.context.ContextInterface):
             if isinstance(object_type, templates.ReferenceTemplate):
                 object_type = self._symbol_space.get_type(object_type.vol.type_name)
             object_template = object_type
-            # Ensure that if a pre-constructed type is provided we just instantiate it
             arguments.update(object_template.vol)
 
         object_template = object_template.clone()
@@ -208,24 +201,19 @@ class Module(interfaces.context.ModuleInterface):
         **kwargs,
     ) -> "Module":
         pathjoin = interfaces.configuration.path_join
-        # Check if config_path is None
         free_module_name = context.modules.free_module_name(module_name)
         config_path = kwargs.get("config_path", None)
         if config_path is None:
             config_path = pathjoin("temporary", "modules", free_module_name)
-        # Populate the configuration
         context.config[pathjoin(config_path, "layer_name")] = layer_name
         context.config[pathjoin(config_path, "offset")] = offset
-        # This is important, since the module_name may be changed in case it is already in use
         if "symbol_table_name" not in kwargs:
             kwargs["symbol_table_name"] = module_name
         for arg in kwargs:
             context.config[pathjoin(config_path, arg)] = kwargs.get(arg, None)
-        # Construct the object
         return_val = cls(context, config_path, free_module_name)
         context.add_module(return_val)
         context.config[config_path] = return_val.name
-        # Add the module to the context modules collection
         return return_val
 
     def object(
@@ -258,8 +246,6 @@ class Module(interfaces.context.ModuleInterface):
         if not absolute:
             offset += self._offset
 
-        # We have to allow using an alternative layer name due to pool scanners switching
-        # to the memory layer for scanning samples prior to Windows 10.
         layer_name = kwargs.pop("layer_name", self._layer_name)
 
         return self._context.object(
@@ -297,7 +283,6 @@ class Module(interfaces.context.ModuleInterface):
                 "Cannot reference another module when constructing an object"
             )
 
-        # Only set the offset if type is Symbol and we were given a name, not a template
         symbol_val = self._context.symbol_space.get_symbol(symbol_name)
         offset = symbol_val.address
 
@@ -312,11 +297,9 @@ class Module(interfaces.context.ModuleInterface):
             else:
                 object_type = symbol_val.type
 
-        # Ensure we don't use a layer_name other than the module's, why would anyone do that?
         if "layer_name" in kwargs:
             del kwargs["layer_name"]
 
-        # Since type may be a template, we don't just call our own module method
         return self._context.object(
             object_type=object_type,
             layer_name=self._layer_name,
@@ -357,7 +340,7 @@ class SizedModule(Module):
         size = self.config.get("size", 0)
         return size or 0
 
-    @property  # type: ignore # FIXME: mypy #5107
+    @property
     @functools.lru_cache
     def hash(self) -> str:
         """Hashes the module for equality checks.

@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import argparse
 import json
@@ -29,7 +26,6 @@ except ImportError:
     HAS_ARGCOMPLETE = False
 
 
-# Make sure we log everything
 
 rootlog = logging.getLogger()
 vollog = logging.getLogger()
@@ -37,7 +33,6 @@ vollog.setLevel(0)
 console = logging.StreamHandler()
 console.setLevel(logging.WARNING)
 formatter = logging.Formatter("%(levelname)-8s %(name)-12s: %(message)s")
-# Trim the console down by default
 console.setFormatter(formatter)
 vollog.addHandler(console)
 
@@ -49,7 +44,7 @@ class VolShell(cli.CommandLine):
     python terminal with all the volatility support calls available.
     """
 
-    CLI_NAME = os.path.basename(sys.argv[0])  # volshell
+    CLI_NAME = os.path.basename(sys.argv[0])
 
     def __init__(self):
         super().__init__()
@@ -63,7 +58,6 @@ class VolShell(cli.CommandLine):
 
         framework.require_interface_version(2, 0, 0)
 
-        # Load up system defaults
         delayed_logs, default_config = self.load_system_defaults("volshell.json")
 
         parser = argparse.ArgumentParser(
@@ -175,7 +169,6 @@ class VolShell(cli.CommandLine):
             type=str,
         )
 
-        # Volshell specific flags
         os_specific = parser.add_mutually_exclusive_group(required=False)
         os_specific.add_argument(
             "-w",
@@ -197,12 +190,9 @@ class VolShell(cli.CommandLine):
 
         parser.set_defaults(**default_config)
 
-        # We have to filter out help, otherwise parse_known_args will trigger the help message before having
-        # processed the plugin choice or had the plugin subparser added.
         known_args = [arg for arg in sys.argv if arg != "--help" and arg != "-h"]
         partial_args, _ = parser.parse_known_args(known_args)
 
-        ### Start up logging
         if partial_args.log:
             file_logger = logging.FileHandler(partial_args.log)
             file_logger.setLevel(0)
@@ -223,7 +213,6 @@ class VolShell(cli.CommandLine):
         for level, msg in delayed_logs:
             vollog.log(level, msg)
 
-        ### Alter constants if necessary
         if partial_args.plugin_dirs:
             volatility3.plugins.__path__ = [
                 os.path.abspath(p) for p in partial_args.plugin_dirs.split(";")
@@ -248,11 +237,10 @@ class VolShell(cli.CommandLine):
         elif partial_args.remote_isf_url:
             constants.REMOTE_ISF_URL = partial_args.remote_isf_url
 
-        # Do the initialization
-        ctx = contexts.Context()  # Construct a blank context
+        ctx = contexts.Context()
         failures = framework.import_files(
             volatility3.plugins, True
-        )  # Will not log as console's default level is WARNING
+        )
         if failures:
             parser.epilog = (
                 "The following plugins could not be loaded (use -vv to see why): "
@@ -261,7 +249,6 @@ class VolShell(cli.CommandLine):
             vollog.info(parser.epilog)
         automagics = automagic.available(ctx)
 
-        # Initialize the list of plugins in case volshell needs it
         framework.list_plugins()
 
         seen_automagics = set()
@@ -274,7 +261,6 @@ class VolShell(cli.CommandLine):
                 self.populate_requirements_argparse(parser, amagic.__class__)
                 configurables_list[amagic.__class__.__name__] = amagic
 
-        # We don't list plugin arguments, because they can be provided within python
         volshell_plugin_list = {
             "generic": generic.Volshell,
             "windows": windows.Volshell,
@@ -287,15 +273,8 @@ class VolShell(cli.CommandLine):
             self.populate_requirements_argparse(subparser, volshell_plugin_list[plugin])
             configurables_list[plugin] = volshell_plugin_list[plugin]
 
-        ###
-        # PASS TO UI
-        ###
-        # Hand the plugin requirements over to the CLI (us) and let it construct the config tree
 
-        # Run the argparser
         if HAS_ARGCOMPLETE:
-            # The autocompletion line must be after the partial_arg handling, so that it doesn't trip it
-            # before all the plugins have been added
             argcomplete.autocomplete(parser)
         args = parser.parse_args()
 
@@ -316,10 +295,6 @@ class VolShell(cli.CommandLine):
             base_config_path, plugin.__name__
         )
 
-        # Special case the -f argument because people use is so frequently
-        # It has to go here so it can be overridden by single-location if it's defined
-        # NOTE: This will *BREAK* if LayerStacker, or the automagic configuration system, changes at all
-        ###
         if args.file:
             try:
                 single_location = self.location_from_file(args.file)
@@ -327,7 +302,6 @@ class VolShell(cli.CommandLine):
             except ValueError as excp:
                 parser.error(str(excp))
 
-        # UI fills in the config, here we load it from the config file and do it before we process the CL parameters
         if args.config:
             with open(args.config) as f:
                 json_val = json.load(f)
@@ -350,13 +324,9 @@ class VolShell(cli.CommandLine):
                 )
                 ctx.config[address] = value
 
-        # It should be up to the UI to determine which automagics to run, so this is before BACK TO THE FRAMEWORK
         automagics = automagic.choose_automagic(automagics, plugin)
         self.output_dir = args.output_dir
 
-        ###
-        # BACK TO THE FRAMEWORK
-        ###
         try:
             progress_callback = cli.PrintedProgress()
             if args.quiet:
@@ -398,7 +368,6 @@ class VolShell(cli.CommandLine):
             )
 
         try:
-            # Construct and run the plugin
             if constructed:
                 constructed.run()
         except exceptions.VolatilityException as excp:

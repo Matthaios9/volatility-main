@@ -1,6 +1,3 @@
-# This file is Copyright 2024 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import logging
 
@@ -65,9 +62,6 @@ class Timers(interfaces.plugins.PluginInterface):
         ) or versions.is_windows_8_or_later(
             context=context, symbol_table=kernel.symbol_table_name
         ):
-            # Starting with Windows 7, there is no more KiTimerTableListHead. The list is
-            # at _KPCR.PrcbData.TimerTable.TimerEntries
-            # See http://pastebin.com/FiRsGW3f
             for kpcr, _ in kpcrs.KPCRs.list_kpcrs(context, kernel_module_name):
                 if hasattr(kpcr.Prcb.TimerTable, "TableState"):
                     for timer_entries in kpcr.Prcb.TimerTable.TimerEntries:
@@ -95,12 +89,8 @@ class Timers(interfaces.plugins.PluginInterface):
             if is_64bit or versions.is_vista_or_later(
                 context=context, symbol_table=kernel.symbol_table_name
             ):
-                # On XP x64, Windows 2003 SP1-SP2, and Vista SP0-SP2, KiTimerTableListHead
-                # is an array of 512 _KTIMER_TABLE_ENTRY structs.
                 array_size = 512
             else:
-                # On XP SP0-SP3 x86 and Windows 2003 SP0, KiTimerTableListHead
-                # is an array of 256 _LIST_ENTRY for _KTIMERs.
                 array_size = 256
 
             timer_table_list_head = kernel.object(
@@ -125,7 +115,6 @@ class Timers(interfaces.plugins.PluginInterface):
             kernel_module_name=self.config["kernel"],
         )
 
-        # FIXME - the list_timers API is gross. Fix after GUI merge
         for timer in self.list_timers(
             self.context,
             self.config["kernel"],
@@ -154,7 +143,6 @@ class Timers(interfaces.plugins.PluginInterface):
                 for module_name, symbol_generator in module_symbols:
                     symbols_found = False
 
-                    # we might have multiple symbols pointing to the same location
                     for symbol in symbol_generator:
                         symbols_found = True
                         yield (
@@ -170,7 +158,6 @@ class Timers(interfaces.plugins.PluginInterface):
                             ),
                         )
 
-                    # no symbols, but we at least can report the module name
                     if not symbols_found:
                         yield (
                             0,
@@ -185,7 +172,6 @@ class Timers(interfaces.plugins.PluginInterface):
                             ),
                         )
             else:
-                # no module was found at the absolute location
                 yield (
                     0,
                     (

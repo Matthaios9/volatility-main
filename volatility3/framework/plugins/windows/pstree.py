@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import datetime
 import logging
 from typing import Callable, Dict, Set, Tuple
@@ -98,7 +95,6 @@ class PsTree(interfaces.plugins.PluginInterface):
 
             self._processes[proc.UniqueProcessId] = proc, offset
 
-        # Build the child/level maps
         for pid in self._processes:
             self.find_level(pid, filter_func)
 
@@ -133,7 +129,6 @@ class PsTree(interfaces.plugins.PluginInterface):
 
             try:
                 audit = proc.SeAuditProcessCreationInfo.ImageFileName.Name
-                # If 'audit' is set to the empty string, display NotAvailableValue
                 row += (audit.get_string() or renderers.NotAvailableValue(),)
             except exceptions.InvalidAddressException:
                 row += (renderers.NotAvailableValue(),)

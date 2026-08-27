@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import logging
 from typing import List
 
@@ -28,7 +25,6 @@ class Statistics(plugins.PluginInterface):
         ]
 
     def _generator(self):
-        # Do mass mapping and determine the number of different layers and how many pages go to each one
         layer = self.context.layers[self.config["primary"]]
 
         page_count = swap_count = invalid_page_count = large_page_count = (

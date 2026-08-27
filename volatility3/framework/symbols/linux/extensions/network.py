@@ -25,13 +25,10 @@ class net(objects.StructType):
             int: the namespace id
         """
         if self.has_member("proc_inum"):
-            # 3.8.13 <= kernel < 3.19.8
             return self.proc_inum
         elif self.has_member("ns") and self.ns.has_member("inum"):
-            # kernel >= 3.19.8
             return self.ns.inum
         else:
-            # kernel < 3.8.13
             raise AttributeError("Unable to find net_namespace inode")
 
 
@@ -75,11 +72,9 @@ class net_device(objects.StructType):
         """Return the net_device flags as a list of strings"""
         vmlinux = linux.LinuxUtilities.get_module_from_volobj_type(self._context, self)
         try:
-            # kernels >= 3.15
             net_device_flags_enum = vmlinux.get_enumeration("net_device_flags")
             choices = net_device_flags_enum.choices
         except exceptions.SymbolError:
-            # kernels < 3.15
             choices = linux_constants.NET_DEVICE_FLAGS
 
         return choices
@@ -93,7 +88,6 @@ class net_device(objects.StructType):
     def _get_netdev_state_t(self):
         vmlinux = linux.LinuxUtilities.get_module_from_volobj_type(self._context, self)
         try:
-            # At least from kernels 2.6.30
             return vmlinux.get_enumeration("netdev_state_t")
         except exceptions.SymbolError:
             raise exceptions.VolatilityException(
@@ -109,8 +103,6 @@ class net_device(objects.StructType):
         """
         netdev_state_t_enum = self._get_netdev_state_t()
 
-        # It should be safe. netdev_state_t::__LINK_STATE_START has been available since
-        # at least kernels 2.6.30
         return (
             self.state & (1 << netdev_state_t_enum.choices["__LINK_STATE_START"]) != 0
         )
@@ -124,8 +116,6 @@ class net_device(objects.StructType):
         """
         netdev_state_t_enum = self._get_netdev_state_t()
 
-        # It should be safe. netdev_state_t::__LINK_STATE_NOCARRIER has been available
-        # since at least kernels 2.6.30
         return (
             self.state & (1 << netdev_state_t_enum.choices["__LINK_STATE_NOCARRIER"])
             == 0
@@ -140,8 +130,6 @@ class net_device(objects.StructType):
         """
         netdev_state_t_enum = self._get_netdev_state_t()
 
-        # It should be safe. netdev_state_t::__LINK_STATE_DORMANT has been available
-        # since at least kernels 2.6.30
         return (
             self.state & (1 << netdev_state_t_enum.choices["__LINK_STATE_DORMANT"]) != 0
         )
@@ -187,7 +175,6 @@ class net_device(objects.StructType):
         net_device_flags_enum_flags = wrappers.Flags(choices)
         net_device_flags = net_device_flags_enum_flags(flags)
 
-        # It's preferable to provide a deterministic list of items. i.e. for testing
         return sorted(net_device_flags)
 
     @property
@@ -207,11 +194,8 @@ class net_device(objects.StructType):
         """
         nd_net = self.nd_net
         if nd_net.has_member("net"):
-            # In kernel 4.1.52 the 'nd_net' member type was changed from
-            # 'struct net*' to 'possible_net_t' which has a 'struct net *net' member.
             net_ns_id = nd_net.net.get_inode()
         else:
-            # In kernels < 4.1.52 the 'nd_net'member type was  'struct net*'
             net_ns_id = nd_net.get_inode()
 
         return net_ns_id
@@ -307,8 +291,6 @@ class inet6_dev(objects.StructType):
         if not self.has_member(
             "addr_list"
         ) or not self.addr_list.vol.type_name.endswith(constants.BANG + "list_head"):
-            # kernels < 3.0
-            # FIXME: struct inet6_ifaddr	*addr_list;
             vollog.warning(
                 "IPv6 is unsupported for this kernel. Check if the ISF contains the appropriate 'inet6_dev' type"
             )
@@ -325,12 +307,10 @@ class inet6_dev(objects.StructType):
             )
             return
 
-        # 'if_list' member was added to 'inet6_ifaddr' type in kernels 3.0
         yield from self.addr_list.to_list(inet6_ifaddr_symname, "if_list")
 
 
 class in_ifaddr(objects.StructType):
-    # Translation to text based on iproute2 package. See 'rtnl_rtscope_tab' in lib/rt_names.c
     _rtnl_rtscope_tab = {
         "RT_SCOPE_UNIVERSE": "global",
         "RT_SCOPE_NOWHERE": "nowhere",
@@ -463,7 +443,6 @@ class sock(objects.StructType):
         return None
 
     def get_state(self) -> str:
-        # Return the generic socket state
         if self.has_member("sk"):
             return self.sk.sk_socket.get_state()
         return self.sk_socket.get_state()
@@ -483,14 +462,12 @@ class unix_sock(objects.StructType):
     def get_state(self) -> str:
         """Return a string representing the sock state."""
 
-        # Unix socket states reuse (a subset) of the inet_sock states contants
         if self.sk.get_type() == "STREAM":
             state_idx = self.sk.__sk_common.skc_state
             if 0 <= state_idx < len(linux_constants.TCP_STATES):
                 return linux_constants.TCP_STATES[state_idx]
             else:
                 return "Unknown unix_sock stream state"
-        # Return the generic socket state
         return self.sk.sk_socket.get_state()
 
     def get_inode(self) -> int:
@@ -505,8 +482,6 @@ class inet_sock(objects.StructType):
         return "Unknown inet_sock family"
 
     def get_protocol(self) -> Optional[str]:
-        # If INET6 family and a proto is defined, we use that specific IPv6 protocol.
-        # Otherwise, we use the standard IP protocol.
         protocol = linux_constants.IP_PROTOCOLS.get(self.sk.sk_protocol)
         if self.get_family() == "AF_INET6":
             protocol = linux_constants.IPV6_PROTOCOLS.get(self.sk.sk_protocol, protocol)
@@ -521,7 +496,6 @@ class inet_sock(objects.StructType):
                 return linux_constants.TCP_STATES[state_idx]
             else:
                 return "Unknown inet_sock stream state"
-        # Return the generic socket state
         return self.sk.sk_socket.get_state()
 
     def get_src_port(self) -> Optional[int]:
@@ -608,25 +582,20 @@ class netlink_sock(objects.StructType):
         return "Unknown netlink_sock protocol"
 
     def get_state(self):
-        # Return the generic socket state
         return self.sk.sk_socket.get_state()
 
     def get_portid(self) -> int:
         if self.has_member("pid"):
-            # kernel < 3.7.10
             return self.pid
         if self.has_member("portid"):
-            # kernel >= 3.7.10
             return self.portid
         else:
             raise AttributeError("Unable to find a source port id")
 
     def get_dst_portid(self) -> int:
         if self.has_member("dst_pid"):
-            # kernel < 3.7.10
             return self.dst_pid
         if self.has_member("dst_portid"):
-            # kernel >= 3.7.10
             return self.dst_portid
         else:
             raise AttributeError("Unable to find a destination port id")
@@ -634,11 +603,9 @@ class netlink_sock(objects.StructType):
 
 class vsock_sock(objects.StructType):
     def get_protocol(self):
-        # The protocol should always be 0 for vsocks
         return None
 
     def get_state(self):
-        # Return the generic socket state
         return self.sk.sk_socket.get_state()
 
 
@@ -653,7 +620,6 @@ class packet_sock(objects.StructType):
             return f"0x{eth_proto:x}"
 
     def get_state(self):
-        # Return the generic socket state
         return self.sk.sk_socket.get_state()
 
 
@@ -673,9 +639,7 @@ class bt_sock(objects.StructType):
 
 class xdp_sock(objects.StructType):
     def get_protocol(self):
-        # The protocol should always be 0 for xdp_sock
         return None
 
     def get_state(self):
-        # xdp_sock.state is an enum
         return self.state.lookup()

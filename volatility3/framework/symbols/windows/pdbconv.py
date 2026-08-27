@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import binascii
 import bz2
 import datetime
@@ -30,8 +27,6 @@ primitives = {
     0x69: ("uint8", {"endian": "little", "kind": "int", "signed": False, "size": 1}),
     0x70: ("char", {"endian": "little", "kind": "char", "signed": True, "size": 1}),
     0x71: ("wchar", {"endian": "little", "kind": "int", "signed": True, "size": 2}),
-    # 0x7a: ("rchar16", {}),
-    # 0x7b: ("rchar32", {}),
     0x11: ("short", {"endian": "little", "kind": "int", "signed": True, "size": 2}),
     0x21: (
         "unsigned short",
@@ -171,8 +166,6 @@ class PdbReader:
             "pdbreader", physical_layer_name
         )
 
-        # Create the file layer
-        # This must be specific to get us started, setup the config and run
         new_context = context.clone()
         new_context.config[
             interfaces.configuration.path_join(physical_config_path, "location")
@@ -183,7 +176,6 @@ class PdbReader:
         )
         new_context.add_layer(physical_layer)
 
-        # Add on the MSF format layer
         msf_layer_name = context.layers.free_layer_name("MSFLayer")
         msf_config_path = interfaces.configuration.path_join(
             "pdbreader", msf_layer_name
@@ -238,7 +230,6 @@ class PdbReader:
         try:
             type_references = self._read_info_stream(4, "IPI", ipi_list)
             for name in type_references.keys():
-                # This doesn't break, because we want to use the last string/pdbname in the list
                 if name.endswith(".pdb"):
                     self._database_name = name.split("\\")[-1]
         except ValueError:
@@ -257,7 +248,6 @@ class PdbReader:
             offset=0,
         )
         header = module.object(object_type="TPI_HEADER", offset=0)
-        # Check the header
         if not (56 <= header.header_size < 1024):
             raise ValueError(f"{stream_name} Stream Header size outside normal bounds")
         if header.index_min < 4096:
@@ -268,10 +258,8 @@ class PdbReader:
             raise ValueError(
                 f"Maximum {stream_name} index is smaller than minimum TPI index, found: {header.index_max} < {header.index_min} "
             )
-        # Reset the state
         info_references: Dict[str, int] = {}
         offset = header.header_size
-        # Ensure we use the same type everywhere
         length_type = "unsigned short"
         length_len = module.get_type(length_type).size
         info_index = 1
@@ -293,7 +281,6 @@ class PdbReader:
             info_list.append((leaf_type, name, value))
             offset += length
             info_index += 1
-            # Since types can only refer to earlier types, assigning the name at this point is fine
         if info_layer.maximum_address - offset != 0:
             raise ValueError("Type values did not fill the TPI stream correctly")
         return info_references
@@ -312,7 +299,6 @@ class PdbReader:
         if not self._dbiheader:
             raise ValueError("DBI Header could not be read")
 
-        # Skip past sections we don't care about to get to the DBG header
         dbg_hdr_offset = (
             self._dbiheader.vol.size
             + self._dbiheader.module_size
@@ -354,7 +340,6 @@ class PdbReader:
                 )
                 length = self.context.layers[omap_layer_name].maximum_address
                 data = self.context.layers[omap_layer_name].read(0, length)
-                # For speed we don't use the framework to read this (usually sizeable) data
                 for i in range(0, length, 8):
                     self._omap_mapping.append(
                         (
@@ -414,7 +399,6 @@ class PdbReader:
             address = None
             if sym.segment < len(self._sections):
                 if leaf_type == 0x1009:
-                    # v2 symbol (pascal-string)
                     name = self.parse_string(
                         sym.name, True, sym.length - sym.vol.size + 2
                     )
@@ -422,7 +406,6 @@ class PdbReader:
                         self._sections[sym.segment - 1].VirtualAddress + sym.offset
                     )
                 elif leaf_type == 0x110E or leaf_type == 0x1127:
-                    # v3 symbol (c-string)
                     name = self.parse_string(
                         sym.name, False, sym.length - sym.vol.size + 2
                     )
@@ -438,7 +421,7 @@ class PdbReader:
                 self.symbols[stripped_name] = {"address": address}
                 if name != self.name_strip(name):
                     self.symbols[stripped_name]["linkage_name"] = name
-            offset += sym.length + 2  # Add on length itself
+            offset += sym.length + 2
 
     def read_pdb_info_stream(self):
         """Reads in the pdb information stream."""
@@ -473,7 +456,6 @@ class PdbReader:
             guid_list.append(orig_guid_list[i])
         return str(binascii.hexlify(bytes(guid_list)), "latin-1").upper()
 
-    # SYMBOL HANDLING CODE
 
     def omap_lookup(self, address):
         """Looks up an address using the omap mapping."""
@@ -505,7 +487,6 @@ class PdbReader:
         """Returns the intermediate format JSON data from this pdb file."""
         self.read_necessary_streams()
 
-        # Set the time/datestamp for the output
         self.metadata["producer"] = {
             "datetime": datetime.datetime.now().isoformat(),
             "name": "volatility3",
@@ -568,7 +549,6 @@ class PdbReader:
                     "bit_position": value.position,
                 }
             elif leaf_type in [leaf_type.LF_POINTER]:
-                # Since we use the base['pointer'] to set the size for pointers, update it and check we don't get conflicts
                 size = self.get_size_from_index(index)
                 if self.bases.get("pointer", None) is None:
                     self.bases["pointer"] = {
@@ -656,7 +636,6 @@ class PdbReader:
             raise ValueError(f"Invalid size identified: {index} ({name})")
         return result
 
-    ### TYPE HANDLING CODE
 
     def process_types(self, type_references: Dict[str, int]) -> None:
         """Reads the TPI and symbol streams to populate the reader's
@@ -687,7 +666,6 @@ class PdbReader:
                     }
             elif leaf_type in [leaf_type.LF_UNION]:
                 if not value.properties.forward_reference and name:
-                    # Deal with UNION types
                     self.user_types[name] = {
                         "kind": "union",
                         "size": value.size,
@@ -709,13 +687,11 @@ class PdbReader:
                         ),
                     }
 
-        # Re-run through for ForwardSizeReferences
         self.user_types = self.replace_forward_references(
             self.user_types, type_references
         )
 
     type_handlers = {
-        # Leaf_type: ('Structure', has_name, value_attribute)
         "LF_CLASS": ("LF_STRUCTURE", True, "size"),
         "LF_CLASS_ST": ("LF_STRUCTURE", True, "size"),
         "LF_STRUCTURE": ("LF_STRUCTURE", True, "size"),
@@ -858,13 +834,11 @@ class PdbReader:
             types = new_types
         elif isinstance(types, ForwardArrayCount):
             element_type = types.element_type
-            # If we're a forward array count, we need to do the calculation now after all the types have been processed
             loop = True
             while loop:
                 loop = False
                 if element_type > 0x1000:
                     _, name, toplevel_type = self.types[element_type - 0x1000]
-                    # If there's no name, the original size is probably fine as long as we're not indirect (LF_MODIFIER)
                     if (
                         not name
                         and isinstance(
@@ -872,16 +846,13 @@ class PdbReader:
                         )
                         and toplevel_type.vol.type_name.endswith("LF_MODIFIER")
                     ):
-                        # We have check they don't point to a forward reference, so we go round again with the subtype
                         element_type = toplevel_type.subtype_index
                         loop = True
                     elif name:
-                        # If there is a name, look it up so we're not using a reference but the real thing
                         element_type = type_references[name] + 0x1000
             return types.size // self.get_size_from_index(element_type)
         return types
 
-    # COMMON CODE
 
     @staticmethod
     def parse_string(
@@ -916,7 +887,6 @@ class PdbReader:
                 layer_name=leaf_type.vol.layer_name,
                 offset=value.vol.offset,
             )
-            # Set the offset at just after the previous size type
             offset = value.vol.offset + value.vol.data_format.length
             if sub_leaf_type in [leaf_type.LF_CHAR]:
                 value = module.object(object_type="char", offset=offset)
@@ -931,7 +901,6 @@ class PdbReader:
             else:
                 raise TypeError("Unexpected extended value type")
             excess = value.vol.data_format.length
-            # Updated the consume/offset counters
         name = module.object(
             object_type="string", offset=value.vol.offset + value.vol.data_format.length
         )
@@ -957,7 +926,6 @@ class PdbRetreiver:
             for suffix in [file_name, file_name[:-1] + "_"]:
                 try:
                     vollog.debug(f"Attempting to retrieve {url + suffix}")
-                    # We have to cache this because the file is opened by a layer and we can't control whether that caches
                     with resources.ResourceAccessor(progress_callback).open(
                         url + suffix
                     ) as fp:

@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 import bz2
 import contextlib
@@ -28,17 +25,13 @@ except ImportError:
     HAS_MAGIC = False
 
 try:
-    # Import so that the handler is found by the framework.class_subclasses callc
-    from smb import SMBHandler as SMBHandler  # lgtm [py/unused-import]
+    from smb import SMBHandler as SMBHandler
 except ImportError:
-    # If we fail to import this, it means that SMB handling won't be available
     pass
 
 vollog = logging.getLogger(__name__)
 
 
-# TODO: Type-annotating the ResourceAccessor.open method is difficult because HTTPResponse is not actually an IO[Any] type
-#   fix this
 
 
 def cascadeCloseFile(new_fp: IO[bytes], original_fp: IO[bytes]) -> IO[bytes]:
@@ -100,7 +93,6 @@ class ResourceAccessor:
             result += clazz.non_cached_schemes()
         return result
 
-    # Current urllib.request.urlopen returns Any, so we do the same
     def open(self, url: str, mode: str = "rb") -> Any:
         """Returns a file-like object for a particular URL opened in mode.
 
@@ -108,17 +100,11 @@ class ResourceAccessor:
         """
         urllib.request.install_opener(urllib.request.build_opener(*self._handlers))
 
-        # Python bug 46654
         if sys.platform == "win32":
-            # We only need to worry about UNC paths on windows, on linux they'd be smb:// and need pysmb or similar
             parsed_url = urllib.parse.urlparse(url, scheme="file")
-            # Only worry about file scheme URLs, make sure that there's either a host or
-            # the unparsing left an extra slash at the start (which will get lost with urlunparse)
             if parsed_url.scheme == "file" and (
                 parsed_url.netloc or parsed_url.path.startswith("//")
             ):
-                # Change the netloc to '/' and then prepend the netloc to the path
-                # Urlunparse will remove extra initial slashes from path, hence setting netloc
                 new_url = urllib.parse.urlunparse(
                     (
                         parsed_url.scheme,
@@ -152,8 +138,6 @@ class ResourceAccessor:
             else:
                 raise excp
         except ValueError as excp:
-            # Reraise errors such as proxy auth errors as offline exception errors
-            # Example Proxy auth error - ValueError: AbstractDigestAuthHandler does not support the following scheme: 'Negotiate'
             vollog.info(f"Cannot access {url} due to {excp} - Setting OFFLINE")
             constants.OFFLINE = True
             raise exceptions.OfflineException(url)
@@ -162,13 +146,10 @@ class ResourceAccessor:
             raise
 
         with contextlib.closing(fp) as fp:
-            # Cache the file locally
 
             if not self.uses_cache(url):
-                # ZipExtFiles (files in zips) cannot seek, so must be cached in order to use and/or decompress
                 curfile = urllib.request.urlopen(url, context=self._context)
             else:
-                # TODO: find a way to check if we already have this file (look at http headers?)
                 block_size = 1028 * 8
                 temp_filename = os.path.join(
                     constants.CACHE_PATH,
@@ -180,7 +161,6 @@ class ResourceAccessor:
                 try:
                     content_length = int(fp.info().get("Content-Length", -1))
                 except (AttributeError, ValueError):
-                    # If our fp doesn't have an info member, carry on gracefully
                     content_length = -1
 
                 if not os.path.exists(temp_filename):
@@ -211,25 +191,17 @@ class ResourceAccessor:
                         f"Trying to use already cached file at: {temp_filename}"
                     )
 
-                # Re-open the cache with a different mode
-                # Since we don't want people thinking they're able to save to the cache file,
-                # open it in read mode only and allow breakages to happen if they wanted to write
                 curfile = open(temp_filename, mode="rb")
 
-        # Validate the hash or delete the temp_filename and report an error
 
-        # Determine whether the file is a particular type of file, and if so, open it as such
         IMPORTED_MAGIC = False
         if HAS_MAGIC:
             stop = False
             while not stop:
                 detected = None
                 with contextlib.suppress(AttributeError, IOError):
-                    # Detect the content
                     detected = magic.detect_from_fobj(curfile)
                     IMPORTED_MAGIC = True
-                    # This is because python-magic and file provide a magic module
-                    # Only file's python has magic.detect_from_fobj
 
                 if detected:
                     if detected.mime_type == "application/x-xz":
@@ -247,7 +219,6 @@ class ResourceAccessor:
                         "application/x-bzip2",
                         "application/x-gzip",
                     ]:
-                        # Read and rewind to ensure we're inside any compressed file layers
                         curfile.read(1)
                         curfile.seek(0)
                     else:
@@ -256,7 +227,6 @@ class ResourceAccessor:
                     stop = True
 
         if not IMPORTED_MAGIC:
-            # Somewhat of a hack, but prevents a hard dependency on the magic module
             parsed_url = urllib.parse.urlparse(url)
             url_path = parsed_url.path
             stop = False
@@ -275,7 +245,6 @@ class ResourceAccessor:
                 else:
                     stop = True
 
-        # Fallback in case the file doesn't exist
         if curfile is None:
             raise ValueError("URL does not reference an openable file")
         return curfile

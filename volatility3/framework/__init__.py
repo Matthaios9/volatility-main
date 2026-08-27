@@ -1,9 +1,5 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 """Volatility 3 framework."""
 
-# Check the python version to ensure it's suitable
 import glob
 import sys
 import zipfile
@@ -28,15 +24,6 @@ if (
         f"Volatility framework requires python version {'.'.join(str(x) for x in constants.REQUIRED_PYTHON_VERSION)} or greater"
     )
 
-# ##
-#
-# SemVer version scheme
-#
-# Increment the:
-#
-#     MAJOR version when you make incompatible API changes,
-#     MINOR version when you add functionality in a backwards compatible manner, and
-#     PATCH version when you make backwards compatible bug fixes.
 
 
 def interface_version() -> Tuple[int, int, int]:
@@ -84,8 +71,7 @@ def class_subclasses(cls: Type[T]) -> Generator[Type[T], None, None]:
     if not inspect.isclass(cls):
         raise TypeError(f"class_subclasses parameter not a valid class: {cls}")
     for clazz in cls.__subclasses__():
-        # The typing system is not clever enough to realize that clazz has a hidden attr after the hasattr check
-        if not hasattr(clazz, "hidden") or not clazz.hidden:  # type: ignore
+        if not hasattr(clazz, "hidden") or not clazz.hidden:
             yield clazz
         yield from class_subclasses(clazz)
 
@@ -101,12 +87,10 @@ def import_files(base_module, ignore_errors: bool = False) -> List[str]:
     )
     for path in base_module.__path__:
         for root, _, files in os.walk(path, followlinks=True):
-            # TODO: Figure out how to import pycache files
             if root.endswith("__pycache__"):
                 continue
             for filename in files:
                 if zipfile.is_zipfile(os.path.join(root, filename)):
-                    # Use the root to add this to the module path, and sub-traverse the files
                     new_module = base_module
                     premodules = root[len(path) + len(os.path.sep) :].replace(
                         os.path.sep, "."

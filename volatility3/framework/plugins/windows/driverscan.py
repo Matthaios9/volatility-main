@@ -1,6 +1,3 @@
-# This file is Copyright 2019 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 
 from typing import Iterable, Optional, Tuple
 
@@ -70,16 +67,7 @@ class DriverScan(interfaces.plugins.PluginInterface):
 
             scanned_layer = context.layers[mem_object.vol.layer_name]
 
-            # *Many* _DRIVER_OBJECT instances were found at the end of a page
-            # leading to member access causing backtraces across several plugins
-            # when members were accessed as the next page was paged out.
-            # `DriverStart` is the first member from the beginning of the structure
-            #  of interest to plugins, so if it is not accessible then this instance
-            # is not useful or usable during analysis
-            # 8 covers this value 32 and 64 bit systems
             if scanned_layer.is_valid(mem_object.vol.offset + driver_start_offset, 8):
-                # Many/most rootkits zero out their DriverStart member for anti-forensics
-                # so we accept a driver start that is either 0 or is points into kernel memory (the current layer)
                 if (
                     mem_object.DriverStart == 0
                     or mem_object.DriverStart > kernel_space_start
@@ -124,7 +112,6 @@ class DriverScan(interfaces.plugins.PluginInterface):
         ):
             driver_name, service_key, name = self.get_names_for_driver(driver)
 
-            # Prior to #1481, this plugin reported dozens to hundreds of junk drivers per sample
             if not driver_name and not service_key and not name:
                 continue
 

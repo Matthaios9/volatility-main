@@ -1,6 +1,3 @@
-# This file is Copyright 2020 Volatility Foundation and licensed under the Volatility Software License 1.0
-# which is available at https://www.volatilityfoundation.org/license/vsl-v1.0
-#
 import functools
 import json
 import logging
@@ -38,22 +35,6 @@ class QemuSuspendLayer(segmented.NonLinearlySegmentedLayer):
     SEGMENT_FLAG_XBZRLE = 0x40
     SEGMENT_FLAG_HOOK = 0x80
 
-    # See https://qemu.readthedocs.io/en/latest/devel/memory.html for more info
-    #
-    # At least the following values could occur for devices using > 3-4 GB RAM:
-    # +--------------------------------+--------------------------------+------------+-------------+
-    # | Architecture                   | Reference Code                 | Hole Start | Hole End    |
-    # +--------------------------------+--------------------------------+------------+-------------+
-    # | PC i440FX + PIIX "New Default" | qemu/hw/i386/pc_piix.c:98      | 0xc0000000 | 0x100000000 |
-    # | PC i440FX + PIIX "Old Default" | qemu/hw/i386/pc_piix.c:98      | 0xe0000000 | 0x100000000 |
-    # | PC Q35 + ICH9                  | qemu/hw/i386/pc_q35.c:141      | 0x80000000 | 0x100000000 |
-    # | MicroVM                        | qemu/hw/i386/microvm.c:291     | 0xc0000000 | 0x100000000 |
-    # | Xen                            | qemu/hw/i386/xen/xen-hvm.c:248 | 0xf0000000 | 0x100000000 |
-    # +--------------------------------+--------------------------------+------------+-------------+
-    #
-    # For now, we assume that the parameter max-ram-below-4g is not set, since this parameter influences the size
-    # and location of the memory gap. Deviating hole sizes could eventually be detected for Linux by e.g. scanning
-    # for dmesg entries with a regex like rb'\[mem (0x[0-9a-f]{4,10})-0x[0-9a-f]{4,10}\] available for PCI devices'
 
     distro_re = r"(\w+[\d{1,2}\.]*)"
 
@@ -130,7 +111,6 @@ class QemuSuspendLayer(segmented.NonLinearlySegmentedLayer):
         for i in range(
             base_layer.maximum_address + 1, base_layer.minimum_address, -chunk_size
         ):
-            # Since we're going backwards, we need to include one extra byte so the tail doesn't get chopped off
             if i != base_layer.maximum_address + 1:
                 data = (base_layer.read(i, chunk_size) + data).rstrip(b"\x00")
                 if b"\x00" in data:
@@ -140,7 +120,6 @@ class QemuSuspendLayer(segmented.NonLinearlySegmentedLayer):
                     if start_of_json >= 0:
                         data = data[start_of_json:]
                         return json.loads(data)
-                    # No JSON configuration found at the end of the file, return empty dict
                     return dict()
         raise exceptions.LayerException(
             name, "Invalid JSON configuration at the end of the file"
@@ -157,13 +136,9 @@ class QemuSuspendLayer(segmented.NonLinearlySegmentedLayer):
         base_layer = self.context.layers[self._base_layer]
 
         while not done:
-            # Use struct.unpack here for performance improvements
             addr = struct.unpack(">Q", base_layer.read(index, 8))[0]
 
-            # Flags are stored in the n least significant bits, where n equals the bit-length of pagesize
             flags = addr & (page_size - 1)
-            # addr equals the highest multiple of pagesize <= offset
-            # (We assume that page_size is a power of 2)
             addr = addr ^ (addr & (page_size - 1))
             index += 8
 
@@ -196,7 +171,6 @@ class QemuSuspendLayer(segmented.NonLinearlySegmentedLayer):
                     size_array.get(b"pc.ram", highest_possible_maximum)
                     < self._pci_hole_minimum
                 ):
-                    # Turns off the pci_hole if it's not supposed to be there
                     vollog.debug(
                         f"QEVM turning off PCI hole due to small image size: 0x{size_array.get(b'pc.ram'):x} < 0x{self._pci_hole_minimum:x}"
                     )
@@ -240,8 +214,6 @@ class QemuSuspendLayer(segmented.NonLinearlySegmentedLayer):
         arch_detected = False
         while section_byte != self.QEVM_EOF and index <= base_layer.maximum_address:
             if index > 20 and not arch_detected:
-                # We're past where the QEVM_CONFIGURATION might be, so set the values
-                # If no architecture has been set, try to determine it using fallback mechanisms
                 if not self._architecture:
                     self._architecture = self._fallback_determine_architecture()
                     if self._architecture is None:
@@ -250,7 +222,6 @@ class QemuSuspendLayer(segmented.NonLinearlySegmentedLayer):
                             "QEVM architecture could not be determined",
                         )
 
-                # Once all segments have been read, determine the PCI hole if any
                 for regex in self.pci_hole_table:
                     if regex.match(self._architecture):
                         (
@@ -313,9 +284,6 @@ class QemuSuspendLayer(segmented.NonLinearlySegmentedLayer):
                     max_length=name_len,
                 )
                 index += name_len
-                # instance_id = self.context.object(self._qemu_table_name + constants.BANG + 'unsigned long',
-                #                                    offset = index,
-                #                                    layer_name = self._base_layer)
                 index += 4
                 version_id = self.context.object(
                     self._qemu_table_name + constants.BANG + "unsigned long",
@@ -323,12 +291,10 @@ class QemuSuspendLayer(segmented.NonLinearlySegmentedLayer):
                     layer_name=self._base_layer,
                 )
                 index += 4
-                # Store section info for handling QEVM_SECTION_PARTs later on
                 section_info[current_section_id] = {
                     "name": name,
                     "version_id": version_id,
                 }
-                # Read additional data
                 index = self.extract_data(index, name, version_id)
             elif (
                 section_byte == self.QEVM_SECTION_PART
@@ -341,7 +307,6 @@ class QemuSuspendLayer(segmented.NonLinearlySegmentedLayer):
                 )
                 current_section_id = section_id
                 index += 4
-                # Read additional data
                 index = self.extract_data(
                     index,
                     section_info[current_section_id]["name"],
@@ -380,7 +345,6 @@ class QemuSuspendLayer(segmented.NonLinearlySegmentedLayer):
             architecture = regex_results.group().decode()
             return architecture
 
-        # If that does not work, look in configuration JSON for devices specific to a certain architecture
         architecture = None
         for device in self._configuration.get("devices", []):
             device_name = device.get("vmsd_name", "").lower()
@@ -397,7 +361,6 @@ class QemuSuspendLayer(segmented.NonLinearlySegmentedLayer):
             )
             return architecture
 
-        # Still haven't found architecture, switch to fallback-method
         architecture_pattern = rb"Standard PC \((i440FX|Q35)"
         res = scanners.RegExScanner(architecture_pattern)
         for offset in base_layer.scan(context=self.context, scanner=res):
@@ -469,8 +432,6 @@ class QemuSuspendLayer(segmented.NonLinearlySegmentedLayer):
         portion of data necessary.
         """
         page_size = self._configuration.get("page_size", 4096)
-        # start_offset equals the highest multiple of pagesize <= offset
-        # (We assume that page_size is a power of 2)
         start_offset = offset ^ (offset & (page_size - 1))
         if start_offset in self._compressed:
             data = data * page_size
